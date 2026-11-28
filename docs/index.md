@@ -19,7 +19,8 @@ University, and Rochester Institute of Technology.
 * **Fine-grained parallelism.** [Automatic parallelism
   management](resources.html#papers) decides at run time when and where to
   create parallel tasks, so code without granularity control still performs
-  well. Tuning grain sizes can still help, by a small constant factor.
+  well. Grain sizes tuned by hand can still help: by less than 2x on average
+  in the benchmarks of the POPL 2024 paper.
 * **Parallel garbage collection.** Provably efficient parallel collection,
   based on [hierarchical memory management and
   disentanglement](resources.html#papers). MPL scales to hundreds of cores and

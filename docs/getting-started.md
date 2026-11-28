@@ -61,12 +61,18 @@ releases don't include binaries, so you build it from source, which needs:
 
 [`mpl-switch`](https://github.com/mpllang/mpl-switch) builds and installs MPL
 versions side by side and lets you switch between them. It needs Python 3 and
-`git`.
+`git`. On macOS, first install GNU Make, GMP and MLton with Homebrew (see
+[By hand, on macOS](#by-hand-on-macos)), and tell `mpl-switch` where GNU Make
+and GMP are, right after `mpl-switch init`, as below.
 ```bash
 $ git clone https://github.com/mpllang/mpl-switch
 # ... add ./mpl-switch/ to your PATH ...
 
 $ mpl-switch init
+# on macOS only: use GNU Make (gmake) and Homebrew's GMP
+$ mpl-switch set-option make-cmd gmake
+$ mpl-switch set-option gmp-dir $(brew --prefix gmp)
+
 $ mpl-switch install v0.5.3
 $ mpl-switch select v0.5.3
 
@@ -204,9 +210,10 @@ Some useful ones:
 * `set-affinity`: pin the worker threads to processors; with
   `affinity-base B` and `affinity-stride S`, thread `i` goes on processor
   `B + S*i`. Linux only: on macOS it is accepted and does nothing.
-* `block-size X`: the heap's block size in bytes, with suffixes `K`, `M` and
-  `G` (e.g. `64K`). It must be a power of two and a multiple of the system's
-  page size; the default is one page.
+* `block-size X`: the heap's block size, a number with the suffix `K`, `M` or
+  `G` (e.g. `64K`; a number without a suffix is rejected). It must be a power
+  of two and a multiple of the system's page size (4K on most Linux machines,
+  16K on Apple Silicon); the default is one page.
 
 For example, this runs `foo` on 4 pinned processors, with one argument `bar`:
 ```bash
