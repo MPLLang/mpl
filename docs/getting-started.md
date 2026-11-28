@@ -50,9 +50,9 @@ natively (below) is the better choice there.
 MPL runs natively on Linux (x86-64) and macOS (x86-64 and Apple Silicon). Its
 releases don't include binaries, so you build it from source, which needs:
 
-* [GCC](http://gcc.gnu.org), binutils (`ar`, `ranlib`, `strip`) and the usual
+* [GCC](https://gcc.gnu.org), binutils (`ar`, `ranlib`, `strip`) and the usual
   Unix tools (`diff`, `find`, `grep`, `sed`, `tar`, ...);
-* [GMP](http://gmplib.org), the GNU multiple-precision library;
+* [GMP](https://gmplib.org), the GNU multiple-precision library;
 * GNU Make and Bash;
 * an existing Standard ML compiler: [MLton](http://mlton.org) (recommended,
   with `mllex` and `mlyacc`) or [SML/NJ](http://www.smlnj.org).

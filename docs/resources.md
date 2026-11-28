@@ -73,16 +73,16 @@ The ideas behind MPL:
 1. [Hierarchical Memory Management for Parallel Programs](http://cs.iit.edu/~smuller/papers/icfp16-preprint.pdf).
    Ram Raghunathan, Stefan K. Muller, Umut A. Acar, and Guy Blelloch.
    ICFP 2016.
-2. [Hierarchical Memory Management for Mutable State](http://www.cs.cmu.edu/~swestric/18/ppopp.pdf).
+2. [Hierarchical Memory Management for Mutable State](https://www.cs.cmu.edu/~swestric/18/ppopp.pdf).
    Adrien Guatto, Sam Westrick, Ram Raghunathan, Umut Acar, and Matthew Fluet.
    PPoPP 2018.
-3. [Disentanglement in Nested-Parallel Programs](http://www.cs.cmu.edu/~swestric/20/popl-disentangled.pdf).
+3. [Disentanglement in Nested-Parallel Programs](https://www.cs.cmu.edu/~swestric/20/popl-disentangled.pdf).
    Sam Westrick, Rohan Yadav, Matthew Fluet, and Umut A. Acar.
    POPL 2020.
-4. [Provably Space-Efficient Parallel Functional Programming](http://www.cs.cmu.edu/~swestric/21/popl.pdf).
+4. [Provably Space-Efficient Parallel Functional Programming](https://www.cs.cmu.edu/~swestric/21/popl.pdf).
    Jatin Arora, Sam Westrick, and Umut A. Acar.
    POPL 2021.
-5. [Entanglement Detection with Near-Zero Cost](http://www.cs.cmu.edu/~swestric/22/icfp-detect.pdf).
+5. [Entanglement Detection with Near-Zero Cost](https://www.cs.cmu.edu/~swestric/22/icfp-detect.pdf).
    Sam Westrick, Jatin Arora, and Umut A. Acar.
    ICFP 2022.
 6. [Efficient Parallel Functional Programming with Effects](https://www.cs.cmu.edu/~swestric/23/epfpe.pdf).
