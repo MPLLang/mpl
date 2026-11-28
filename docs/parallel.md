@@ -15,11 +15,9 @@ use, and [`mpllib`](https://github.com/MPLLang/mpllib) builds parallel
 sequences, sorting, graphs and more on top of them.
 
 {: .note}
-These pages describe MPL as it is on the `main` branch. The latest release,
-v0.5.3 (January 2025), and the Docker image are older: they don't have
-`ForkJoin.parform` and `ForkJoin.reducem`, and they collect less memory (see
-[Known Issues](known-issues.html)). To get the current version, install a
-recent commit of `main` with [`mpl-switch`](getting-started.html#with-mpl-switch).
+This page describes MPL as it is on the `main` branch. The latest release,
+v0.5.3, doesn't have `parform` and `reducem`; [Getting
+Started](getting-started.html) says how to install the current version.
 
 ## Table of Contents
 {: .no_toc .text-delta }
