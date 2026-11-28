@@ -1169,13 +1169,18 @@ objptr relocateObject(
  */
 static bool isPinnedInFreedChunk(objptr op, struct ForwardHHObjptrArgs *args)
 {
-  /* Read the chunk's metadata only if the block is still a chunk. A suspect
-   * entry can outlive its chunk: a freed chunk's magic no longer matches, and
-   * its levelHead holds the free list's link. Such an entry is left as
-   * before. */
   HM_chunk chunk = (HM_chunk)blockOf(objptrToPointer(op, NULL));
-  if (CHUNK_MAGIC != chunk->magic
-      || chunk->pinnedDuringCollection
+  /* STOPGAP: a suspect entry can still point into a freed chunk, via
+   * #261 (a CC frees a suspect object) or the parallel join clear (an
+   * LGC between ES_takeClearSet and committing the clear set). Once
+   * those are fixed, this should become:
+   *   assert(CHUNK_MAGIC == chunk->magic);
+   * This check doesn't make stale entries safe: the object's header was
+   * already read in copySuspect; also, any reused block will pass the
+   * check. */
+  if (CHUNK_MAGIC != chunk->magic)
+    return FALSE;
+  if (chunk->pinnedDuringCollection
       || NULL == chunk->levelHead)
     return FALSE;
   HM_HierarchicalHeap hh = HM_getLevelHead(chunk);
