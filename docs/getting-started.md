@@ -24,7 +24,7 @@ recent commit of `main` with [`mpl-switch`](#with-mpl-switch).
 The quickest way to try MPL is its Docker image, which has the compiler and
 the [examples](https://github.com/MPLLang/mpl/tree/main/examples) already
 built:
-```
+```bash
 $ docker pull shwestrick/mpl
 $ docker run -it shwestrick/mpl /bin/bash
 ...# examples/bin/primes @mpl procs 4 --
@@ -32,7 +32,7 @@ $ docker run -it shwestrick/mpl /bin/bash
 
 To compile your own code, mount a local directory inside the container. For
 example, to compile and run a `main.mlb` in the current directory:
-```
+```bash
 $ docker run -it -v $(pwd -P):/root/mycode shwestrick/mpl /bin/bash
 ...# cd /root/mycode
 ...# mpl main.mlb
@@ -48,11 +48,14 @@ natively (below) is the better choice there.
 ## Install natively
 
 MPL runs natively on Linux (x86-64) and macOS (x86-64 and Apple Silicon). Its
-releases don't include binaries, so you build it from source, which needs
-[GCC](http://gcc.gnu.org), [GMP](http://gmplib.org), GNU Make and Bash,
-binutils, the usual Unix tools, and an existing Standard ML compiler:
-[MLton](http://mlton.org) (recommended, with `mllex` and `mlyacc`) or
-[SML/NJ](http://www.smlnj.org).
+releases don't include binaries, so you build it from source, which needs:
+
+* [GCC](http://gcc.gnu.org), binutils (`ar`, `ranlib`, `strip`) and the usual
+  Unix tools (`diff`, `find`, `grep`, `sed`, `tar`, ...);
+* [GMP](http://gmplib.org), the GNU multiple-precision library;
+* GNU Make and Bash;
+* an existing Standard ML compiler: [MLton](http://mlton.org) (recommended,
+  with `mllex` and `mlyacc`) or [SML/NJ](http://www.smlnj.org).
 
 ### With `mpl-switch`
 
@@ -84,11 +87,11 @@ time, since it can be rebuilt.
 
 Clone [the repository](https://github.com/MPLLang/mpl), then build. This
 produces `build/bin/mpl`:
-```
+```bash
 $ make
 ```
 To install it somewhere, give a `PREFIX`:
-```
+```bash
 $ make PREFIX=/opt/mpl install
 ```
 
@@ -102,12 +105,12 @@ installation of MLton
 Install GNU Make, GMP and MLton with [Homebrew](https://brew.sh/), clone [the
 repository](https://github.com/MPLLang/mpl), then build with GNU Make
 (`gmake`), telling it where GMP is. This produces `build/bin/mpl`:
-```
+```bash
 $ brew install mlton make gmp
 $ gmake WITH_GMP_DIR=$(brew --prefix gmp)
 ```
 To install it somewhere, give a `PREFIX` here too:
-```
+```bash
 $ gmake WITH_GMP_DIR=$(brew --prefix gmp) PREFIX=/opt/mpl install
 ```
 
@@ -160,7 +163,7 @@ MPL's default `int` is 32 bits, as in MLton, so `fib` overflows above 46; the
 `-default-type int64` option below makes it 64 bits.
 
 Compile it, then run it on 4 processors:
-```
+```bash
 $ mpl fib.mlb
 $ ./fib @mpl procs 4 -- 38
 fib 38 = 39088169
@@ -169,7 +172,7 @@ time ...s
 
 ## Compiling
 
-```
+```bash
 $ mpl [compile-time options...] foo.mlb
 ```
 produces an executable named `foo`. Many of
@@ -183,7 +186,7 @@ work with MPL; some useful ones:
   enabled), so the program can be examined with tools like `gdb`.
 
 For example:
-```
+```bash
 $ mpl -default-type int64 -output foo sources.mlb
 ```
 
@@ -191,7 +194,7 @@ $ mpl -default-type int64 -output foo sources.mlb
 
 An MPL program takes options for the run-time system between `@mpl` and `--`,
 before its own arguments:
-```
+```bash
 $ <program> [@mpl [run-time options...] --] [program args...]
 ```
 These options aren't visible to the program through
@@ -206,6 +209,6 @@ Some useful ones:
   page size; the default is one page.
 
 For example, this runs `foo` on 4 pinned processors, with one argument `bar`:
-```
+```bash
 $ foo @mpl procs 4 set-affinity -- bar
 ```

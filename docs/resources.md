@@ -14,13 +14,13 @@ nav_order: 5
 
 ## Learning MPL
 
-- **[The MPL tutorial](https://github.com/MPLLang/mpl-tutorial)**: a
+* **[The MPL tutorial](https://github.com/MPLLang/mpl-tutorial)**: a
   step-by-step introduction to parallel programming in MPL.
-- **[Examples](https://github.com/MPLLang/mpl/tree/main/examples)** in the MPL
+* **[Examples](https://github.com/MPLLang/mpl/tree/main/examples)** in the MPL
   repository: Fibonacci, N-queens, primes, mergesort, matrix multiplication,
   ray tracing, seam carving and more, each with the command to build and run
   it (`examples/README.md`).
-- **[The Parallel ML benchmark suite](https://github.com/MPLLang/parallel-ml-bench)**:
+* **[The Parallel ML benchmark suite](https://github.com/MPLLang/parallel-ml-bench)**:
   sophisticated parallel algorithms and applications in MPL, with
   performance comparisons against C++, Go, Java and multicore OCaml.
 
@@ -31,26 +31,26 @@ used. We recommend the [smlpkg](https://github.com/diku-dk/smlpkg) package
 manager.
 
 Libraries and projects that use MPL for parallelism:
-- [`mpllib`](https://github.com/MPLLang/mpllib): data structures (sequences,
+* [`mpllib`](https://github.com/MPLLang/mpllib): data structures (sequences,
   sets, dictionaries, graphs, matrices, meshes, images, etc.) and parallel
   algorithms (map, reduce, scan, filter, sorting, search, tokenization, graph
   processing, computational geometry, etc.), plus utilities such as
   command-line parsing and benchmarking.
-- [`sml-audio`](https://github.com/shwestrick/sml-audio): audio processing and
+* [`sml-audio`](https://github.com/shwestrick/sml-audio): audio processing and
   I/O for `.wav` files.
-- [`sml-matrix-market`](https://github.com/shwestrick/sml-matrix-market):
+* [`sml-matrix-market`](https://github.com/shwestrick/sml-matrix-market):
   parsing [MatrixMarket](https://math.nist.gov/MatrixMarket/formats.html)
   files.
-- [`mpl-seam-carve`](https://github.com/shwestrick/mpl-seam-carve): image
+* [`mpl-seam-carve`](https://github.com/shwestrick/mpl-seam-carve): image
   resizing by [seam carving](https://en.wikipedia.org/wiki/Seam_carving).
-- [`mpl-wc`](https://github.com/shwestrick/mpl-wc): a simple parallel clone of
+* [`mpl-wc`](https://github.com/shwestrick/mpl-wc): a simple parallel clone of
   the Unix `wc` utility.
-- [`mpl-1brc`](https://github.com/shwestrick/mpl-1brc): a solution to the
+* [`mpl-1brc`](https://github.com/shwestrick/mpl-1brc): a solution to the
   [One Billion Row Challenge](https://www.morling.dev/blog/one-billion-row-challenge/).
-- [`mpl-tinykaboom`](https://github.com/shwestrick/mpl-tinykaboom): a port of
+* [`mpl-tinykaboom`](https://github.com/shwestrick/mpl-tinykaboom): a port of
   a [port (Futhark)](https://github.com/athas/tinykaboom) of the
   [KABOOM (C++)](https://github.com/ssloy/tinykaboom) tiny graphics program.
-- [`grafeyn`](https://github.com/UmutAcarLab/grafeyn): a hybrid
+* [`grafeyn`](https://github.com/UmutAcarLab/grafeyn): a hybrid
   Feynman-Schrödinger quantum simulator.
 
 ## Releases
