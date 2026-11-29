@@ -1156,6 +1156,19 @@ objptr relocateObject(
 
 /* ========================================================================= */
 
+/* Write a forwarded or relocated object's new address back into the field
+ * it was read from, unless the mutator stored into that field since the
+ * collection read it. The field can be a field of a pinned object that
+ * another task is writing at the same time (an entangled object), and a
+ * plain store would overwrite that task's value. If the field changed, the
+ * mutator's value stays: it was stored through the write barrier, which
+ * took care of it. op is the value read from the field (callIfIsObjptr).
+ */
+static inline void writeBackField(objptr *opp, objptr op, objptr newOp)
+{
+  (void)__sync_bool_compare_and_swap(opp, op, newOp);
+}
+
 /* Is op pinned, but in a chunk this collection is about to free?
  *
  * A pinned object in scope survives the collection only if the collection
@@ -1258,7 +1271,7 @@ void markAndAdd(
     assert(!hasFwdPtr(objptrToPointer(fop, NULL)));
     assert(isObjptrInToSpace(fop, args));
     assert(HM_getObjptrDepth(fop) == opDepth);
-    *opp = fop; // SAM_UNSAFE :: potential bug here because race with reader
+    writeBackField(opp, op, fop); // SAM_UNSAFE :: potential bug here because race with reader
     return;
   }
   else if (CC_isPointerMarked(p)) {
@@ -1296,7 +1309,7 @@ void markAndAdd(
     if (relocateSuccess)
     {
       chunk->retireChunk = true;
-      *opp = op_new;
+      writeBackField(opp, op, op_new);
       assert(!hasFwdPtr(objptrToPointer(op_new, NULL)));
       CC_workList_push(s, &(args->worklist), op_new);
     }
@@ -1795,7 +1808,7 @@ void forwardHHObjptr(
     assert(HM_getObjptrDepth(fop) == opDepth);
     // assert(!isPinned(fop));
     // assert(!CC_isPointerMarked(fop));
-    *opp = fop;
+    writeBackField(opp, op, fop);
     return;
   }
 
@@ -1878,7 +1891,8 @@ void forwardHHObjptr(
     /* use the forwarding pointer */
     bool relocateSuccess;
     assert(!args->concurrent);
-    *opp = relocateObject(s, op, tgtHeap, args, &relocateSuccess);
+    objptr op_new = relocateObject(s, op, tgtHeap, args, &relocateSuccess);
+    writeBackField(opp, op, op_new);
     assert(relocateSuccess);
   }
 
