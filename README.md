@@ -146,13 +146,28 @@ Take a look at `examples/` to see these primitives in action.
 ### The `ForkJoin` Structure
 ```
 val par: (unit -> 'a) * (unit -> 'b) -> 'a * 'b
+val fork: (unit -> 'a) * (unit -> 'b) -> 'a * 'b
 val parfor: int -> (int * int) -> (int -> unit) -> unit
 val alloc: int -> 'a array
 val parform: (int * int) -> (int -> unit) -> unit
 val reducem: ('a * 'a -> 'a) -> 'a -> (int * int) -> (int -> 'a) -> 'a
+val pareduce: (int * int) -> 'a -> (int * 'a -> 'a) -> ('a * 'a -> 'a) -> 'a
+val pareduceBreakExn: (int * int) -> 'a -> (('a -> exn) * int * 'a -> 'a) -> ('a * 'a -> 'a) -> 'a
+
+datatype TokenPolicy = TokenPolicyFair | TokenPolicyKeep | TokenPolicyGive
+val spork: {tokenPolicy: TokenPolicy, body: unit -> 'a, spwn: unit -> 'b, seq: 'a -> 'c, sync: 'a * 'b -> 'c, unstolen: ('a -> 'c) option} -> 'c
+
+val idleTimeSoFar: unit -> Time.time
+val workTimeSoFar: unit -> Time.time
+val maxForkDepthSoFar: unit -> int
+val numSpawnsSoFar: unit -> int
+val numEagerSpawnsSoFar: unit -> int
+val numHeartbeatsSoFar: unit -> int
+val numSkippedHeartbeatsSoFar: unit -> int
+val numStealsSoFar: unit -> int
 ```
 The `par` primitive takes two functions to execute in parallel and
-returns their results.
+returns their results. `fork` is a synonym for `par`.
 
 The `parfor` primitive is a "parallel for loop". It takes a grain-size `g`, a
 range `(i, j)`, and a function `f`, and executes `f(k)` in parallel for each
@@ -184,6 +199,30 @@ with respect to `c`. For example:
   * `reduce Real.max Real.negInf (0, n) (fn i => f (Real.fromInt i / Real.fromInt n))`
   samples a function `f: real -> real` at `n` evenly-spaced locations in
   the range `[0.0, 1.0]` to find the maximum value.
+
+The `pareduce` primitive is a more general automatically managed reduction.
+`pareduce (i, j) z step merge` folds `step` over the indices `i <= k < j`,
+starting from `z`, and runs pieces of the range in parallel. Each piece starts
+from `z` and its result is combined with the others using `merge`, so `z`
+should be an identity for `merge`. `reducem c z (i, j) f` is
+`pareduce (i, j) z (fn (k, a) => c (a, f k)) c`.
+
+The `pareduceBreakExn` primitive is like `pareduce`, except that it can stop
+early. Its `step` function also receives a function `brk: 'a -> exn`. Raising
+`brk a` inside `step` at index `k` stops the reduction there: `a` replaces the
+result accumulated so far in that piece of the range, and the indices after `k`
+don't count toward the final result.
+
+The `spork` primitive is the low-level operation that the primitives above are
+built on, and is only needed to write new parallel control structures. See
+`basis-library/schedulers/spork/` and the
+[Scheduling](https://mpllang.github.io/mpl/rts/sched/) page of the
+developer docs.
+
+The remaining functions report scheduler statistics across all processors
+since the program started: total time spent idle and working, the deepest fork
+depth, and the total number of spawns, eager spawns, heartbeats, skipped
+heartbeats and steals.
 
 ### The `MLton.Parallel` Structure
 ```
@@ -255,8 +294,10 @@ $ mpl [compile-time options...] foo.mlb
 ```
 
 MPL has a number of compile-time options derived from MLton, which are
-documented [here](http://mlton.org/CompileTimeOptions). Note that MPL only
-supports C codegen and does not support profiling.
+documented [here](http://mlton.org/CompileTimeOptions). MPL uses the C codegen
+by default. It also has native codegens for x86-64 targets
+(`-codegen vibe-amd64`) and Arm64 targets (`-codegen vibe-arm64`). MPL does not
+support profiling.
 
 Some useful compile-time options are
 * `-output <NAME>` Give a specific name to the produced executable.
