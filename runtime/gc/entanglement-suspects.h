@@ -18,7 +18,11 @@ static inline void ES_countSuspect(objptr op) {
 }
 
 static inline void ES_uncountSuspect(objptr op) {
-  __sync_fetch_and_sub(&(HM_getChunkOf(objptrToPointer(op, NULL))->numSuspects), 1);
+  /* (LOCAL_USED_FOR_ASSERT isn't defined yet where this header is included) */
+  __attribute__ ((unused)) uint32_t old =
+    __sync_fetch_and_sub(&(HM_getChunkOf(objptrToPointer(op, NULL))->numSuspects), 1);
+  /* every uncount has a matching count */
+  assert(old > 0);
 }
 
 typedef struct ES_clearArgs {
