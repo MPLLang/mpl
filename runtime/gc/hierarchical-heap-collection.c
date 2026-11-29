@@ -1155,6 +1155,41 @@ objptr relocateObject(
 }
 
 /* ========================================================================= */
+
+/* Is op pinned, but in a chunk this collection is about to free?
+ *
+ * A pinned object in scope survives the collection only if the collection
+ * reaches it, through a remembered-set entry or from the roots: its chunk is
+ * then moved to args->pinned[d] and marked pinnedDuringCollection. Every other
+ * chunk of the from-space is freed. An object can keep its pin bits without
+ * being reached: a CC drops the remembered-set entry of a PIN_ANY object whose
+ * unpin depth is at least its depth, without unpinning it (see the comment in
+ * forwardHHObjptr), and make_entangled pins objects reached through an
+ * immutable object without adding an entry.
+ */
+static bool isPinnedInFreedChunk(objptr op, struct ForwardHHObjptrArgs *args)
+{
+  HM_chunk chunk = (HM_chunk)blockOf(objptrToPointer(op, NULL));
+  /* STOPGAP: a suspect entry can still point into a freed chunk, via
+   * #261 (a CC frees a suspect object) or the parallel join clear (an
+   * LGC between ES_takeClearSet and committing the clear set). Once
+   * those are fixed, this should become:
+   *   assert(CHUNK_MAGIC == chunk->magic);
+   * This check doesn't make stale entries safe: the object's header was
+   * already read in copySuspect; also, any reused block will pass the
+   * check. */
+  if (CHUNK_MAGIC != chunk->magic)
+    return FALSE;
+  if (chunk->pinnedDuringCollection
+      || NULL == chunk->levelHead)
+    return FALSE;
+  HM_HierarchicalHeap hh = HM_getLevelHead(chunk);
+  uint32_t depth = HM_HH_getDepth(hh);
+  return depth >= args->minDepth
+      && depth <= args->maxDepth
+      && args->fromSpace[depth] == hh;
+}
+
 void copySuspect(
   GC_state s,
   __attribute__((unused)) objptr *opp,
@@ -1169,10 +1204,11 @@ void copySuspect(
   {
     new_ptr = getFwdPtr(p);
   }
-  else if (!isPinned(op))
+  else if (!isPinned(op) || isPinnedInFreedChunk(op, args))
   {
-    /* the suspect does not have a fwd-ptr and is not pinned
-     * ==> its garbage, so skip it
+    /* the suspect does not have a fwd-ptr, and is either not pinned or pinned
+     * in a chunk this collection frees ==> its garbage, so skip it. (Keeping
+     * the entry would leave it pointing into a freed chunk.)
      */
     return;
   }
