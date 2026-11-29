@@ -1156,14 +1156,17 @@ objptr relocateObject(
 
 /* ========================================================================= */
 
-/* Write a forwarded or relocated object's new address back into the field
- * it was read from, unless the mutator stored into that field since the
- * collection read it. The field can be a field of a pinned object that
- * another task is writing at the same time (an entangled object), and a
- * plain store would overwrite that task's value. If the field changed, the
- * mutator's value stays: it was stored through the write barrier, which
- * took care of it. op is the value read from the field (callIfIsObjptr).
- */
+/* Write the new address of a forwarded or relocated object back into the
+ * field it was read from, unless the field changed since the collection
+ * read it. In the first phase (markAndAdd) the collection scans, in place,
+ * objects that other tasks can reach (entangled objects and what they
+ * point to), and another task may store into such a field between the
+ * read and the write-back; a plain store would undo that store. If the
+ * field changed, it is left alone: the result is the same as that store
+ * landing just after the write-back, which can happen anyway.
+ * op is the value read from *opp (callIfIsObjptr). The copying phase
+ * (forwardHHObjptr) scans only objects no other task can reach, and keeps
+ * the plain store. */
 static inline void writeBackField(objptr *opp, objptr op, objptr newOp)
 {
   (void)__sync_bool_compare_and_swap(opp, op, newOp);
@@ -1808,7 +1811,7 @@ void forwardHHObjptr(
     assert(HM_getObjptrDepth(fop) == opDepth);
     // assert(!isPinned(fop));
     // assert(!CC_isPointerMarked(fop));
-    writeBackField(opp, op, fop);
+    *opp = fop;
     return;
   }
 
@@ -1891,8 +1894,7 @@ void forwardHHObjptr(
     /* use the forwarding pointer */
     bool relocateSuccess;
     assert(!args->concurrent);
-    objptr op_new = relocateObject(s, op, tgtHeap, args, &relocateSuccess);
-    writeBackField(opp, op, op_new);
+    *opp = relocateObject(s, op, tgtHeap, args, &relocateSuccess);
     assert(relocateSuccess);
   }
 
