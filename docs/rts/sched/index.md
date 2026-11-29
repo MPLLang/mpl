@@ -42,7 +42,8 @@ For `par (f, g)`, `body` is `f`, `spwn` is `g`, `seq` runs `g` after `f`, and
 ## Heartbeats and tokens
 
 Each heartbeat adds tokens to the processor that receives it, and the
-processor then promotes pending sporks for as long as it has tokens left.
+processor then promotes pending sporks until it runs out of tokens or has no
+pending spork left to promote.
 Promoting a spork costs one token. When a spork is entered and the processor
 already has a token, it promotes right away (an **eager spawn**) instead of
 waiting for the next heartbeat.
@@ -75,8 +76,8 @@ executable (see `runtime/gc/init.c`):
 
 * `heartbeat-us <N>`: the interval between heartbeats, in microseconds.
   Default 500.
-* `heartbeat-tokens <N>`: the number of tokens each heartbeat adds.
-  Default 30.
+* `heartbeat-tokens <N>`: the number of tokens each heartbeat adds. Must be
+  non-negative. Default 30.
 * `heartbeat-relayer-threshold <N>`: use a dedicated relayer processor when
   there are more than `N` processors. Must be at least 1. Default 16.
 * `heartbeat-stats`: at exit, print timing statistics about heartbeat signals
