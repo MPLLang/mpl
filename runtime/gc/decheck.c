@@ -333,21 +333,25 @@ bool decheckIsOrdered(GC_thread thread, decheck_tid_t t1) {
  * while it's small, else on the C heap.
  *
  * A frame is an object to visit, or an object being expanded: its fields are
- * visited one at a time, in the order foreachObjptrInObject visits them, from
- * cur up to end. So the visits are in the recursion's order, and the stack
- * holds one frame per object on the current path, as the recursion did (a
- * stack object's fields are the exception: they are pushed all at once).
+ * visited one at a time, in the order foreachObjptrInObject visits them.
+ * The stack holds one frame per object on the current path, as the recursion
+ * did.
  */
 struct ME_frame {
   objptr *opp;          /* where the pointer to the object is */
-  objptr ptr;           /* expanded: the object, as first read */
-  pointer cur;          /* expanded: the next field to visit */
-  pointer end;          /* expanded: just past the last field */
+  objptr ptr;           /* the object, as first read */
+  pointer cur;          /* expanded: next field or top of the stack frame */
+  pointer end;          /* expanded: past the last field or bottom of stack */
   uint32_t unpinDepth;  /* the unpin depth the object must have */
   uint32_t childDepth;  /* expanded: the unpin depth its fields must have */
-  uint16_t bytesNonObjptrs; /* expanded: its layout (normal and weak objects, */
-  uint16_t numObjptrs;      /* and each sequence element) */
-  uint16_t fieldIndex;  /* expanded: cur's index among its element's objptrs */
+  union {
+    struct {
+      uint16_t bytesNonObjptrs;
+      uint16_t numObjptrs;
+    } object;           /* expanded: layout of the object or sequence element */
+    GC_frameIndex frameIndex; /* expanded: layout of the current stack frame */
+  } layout;
+  uint16_t fieldIndex;  /* expanded: next objptr in this element or frame */
   bool expanded;        /* immutable: its fields are being visited */
   bool addToRemSet;     /* the root of this manage_entangled call */
 };
@@ -386,35 +390,24 @@ static void ME_push(struct ME_stack *st, struct ME_frame f) {
   st->frames[st->size++] = f;
 }
 
-static void ME_pushVisit(struct ME_stack *st, objptr *opp, uint32_t unpinDepth) {
+static void ME_pushVisit(
+  struct ME_stack *st,
+  objptr *opp,
+  objptr op,
+  uint32_t unpinDepth)
+{
   struct ME_frame f =
-    {.opp = opp, .ptr = BOGUS_OBJPTR, .cur = NULL, .end = NULL,
+    {.opp = opp, .ptr = op, .cur = NULL, .end = NULL,
      .unpinDepth = unpinDepth, .childDepth = 0,
-     .bytesNonObjptrs = 0, .numObjptrs = 0, .fieldIndex = 0,
-     .expanded = false, .addToRemSet = false};
+     .layout = {.object = {.bytesNonObjptrs = 0, .numObjptrs = 0}},
+     .fieldIndex = 0, .expanded = false, .addToRemSet = false};
   ME_push(st, f);
 }
 
-struct ME_pushArgs {
-  struct ME_stack *stack;
-  uint32_t unpinDepth;
-};
-
-static void ME_pushField(
-  __attribute__((unused)) GC_state s,
-  objptr *opp,
-  __attribute__((unused)) objptr op,
-  void *rawArgs)
-{
-  struct ME_pushArgs *args = (struct ME_pushArgs *) rawArgs;
-  ME_pushVisit(args->stack, opp, args->unpinDepth);
-}
-
 /* Push f, the object at p, as expanded: its fields are to be visited at
- * childDepth. Normal and weak objects and sequences are stepped through one
- * field at a time (ME_nextField), as foreachObjptrInObject walks them. A
- * stack's fields are all pushed now, in reverse, so they are visited in
- * foreachObjptrInObject's order too. */
+ * childDepth. For a stack, the cursor walks from the top down. A stack isn't
+ * expected here: it is reached only through its thread, which has identity,
+ * so the traversal stops there. */
 static void ME_pushExpanded(
   GC_state s,
   struct ME_stack *st,
@@ -428,54 +421,69 @@ static void ME_pushExpanded(
 
   f.expanded = true;
   f.childDepth = childDepth;
-  f.bytesNonObjptrs = bytesNonObjptrs;
-  f.numObjptrs = numObjptrs;
+  f.layout.object.bytesNonObjptrs = bytesNonObjptrs;
+  f.layout.object.numObjptrs = numObjptrs;
   f.fieldIndex = 0;
-  f.cur = p + bytesNonObjptrs;
-  if (NORMAL_TAG == tag || WEAK_TAG == tag) {
+  f.cur = p;
+  f.end = p;
+  if (NORMAL_TAG == tag || (WEAK_TAG == tag && 1 == numObjptrs)) {
+    f.cur += bytesNonObjptrs;
     f.end = f.cur + numObjptrs * OBJPTR_SIZE;
   }
   else if (SEQUENCE_TAG == tag && numObjptrs > 0) {
-    size_t bytesPerElement = bytesNonObjptrs + numObjptrs * OBJPTR_SIZE;
-    f.end = p + getSequenceLength(p) * bytesPerElement;
-  }
-  else {
-    f.end = f.cur;  /* nothing to step through */
-  }
-  ME_push(st, f);
-
-  /* Not expected: a stack is reached only through its thread, which has
-   * identity, so the traversal stops there. Kept for what
-   * foreachObjptrInObject would have visited. */
-  if (STACK_TAG == tag) {
-    size_t first = st->size;
-    struct ME_pushArgs args = {.stack = st, .unpinDepth = childDepth};
-    struct GC_foreachObjptrClosure pushClosure =
-      {.fun = ME_pushField, .env = &args};
-    foreachObjptrInObject(s, p, &trueObjptrPredicateClosure, &pushClosure, FALSE);
-    for (size_t i = first, j = st->size - 1; i < j; i++, j--) {
-      struct ME_frame t = st->frames[i];
-      st->frames[i] = st->frames[j];
-      st->frames[j] = t;
+    GC_sequenceLength numElements = getSequenceLength(p);
+    if (numElements > 0) {
+      size_t bytesPerElement = bytesNonObjptrs + numObjptrs * OBJPTR_SIZE;
+      f.cur += bytesNonObjptrs;
+      f.end += numElements * bytesPerElement;
     }
   }
+  else if (STACK_TAG == tag) {
+    GC_stack stack = (GC_stack)p;
+    assert(stack->used <= stack->reserved);
+    f.end = getStackBottom(s, stack);
+    f.cur = getStackTop(s, stack);
+  }
+  ME_push(st, f);
 }
 
 /* The next field of an expanded frame that holds an objptr, or NULL when
- * there are no more. */
-static objptr *ME_nextField(struct ME_frame *f) {
-  while (f->cur < f->end) {
-    objptr *opp = (objptr *) f->cur;
-    if (++(f->fieldIndex) < f->numObjptrs) {
+ * there are no more. Pass on the value that passed isObjptr, as
+ * foreachObjptrInObject does. */
+static objptr *ME_nextField(GC_state s, struct ME_frame *f, objptr *op) {
+  while (f->cur != f->end) {
+    objptr *opp;
+    if (f->cur < f->end) {
+      opp = (objptr *) f->cur;
       f->cur += OBJPTR_SIZE;
+      if (++(f->fieldIndex) == f->layout.object.numObjptrs) {
+        f->fieldIndex = 0;
+        /* Skip the non-pointers only if there is another sequence element. */
+        if (f->cur < f->end)
+          f->cur += f->layout.object.bytesNonObjptrs;
+      }
     }
     else {
-      /* on to the next sequence element's objptrs */
-      f->fieldIndex = 0;
-      f->cur += OBJPTR_SIZE + f->bytesNonObjptrs;
+      if (0 == f->fieldIndex) {
+        GC_returnAddress ret = *(GC_returnAddress *)(f->cur - GC_RETURNADDRESS_SIZE);
+        f->layout.frameIndex = getFrameIndexFromReturnAddress(s, ret);
+      }
+      GC_frameInfo frameInfo = getFrameInfoFromFrameIndex(s, f->layout.frameIndex);
+      GC_frameOffsets offsets = frameInfo->offsets;
+      pointer bottom = f->cur - frameInfo->size;
+      assert(bottom >= f->end);
+      if (f->fieldIndex == offsets[0]) {
+        f->cur = bottom;
+        f->fieldIndex = 0;
+        continue;
+      }
+      opp = (objptr *) (bottom + offsets[++(f->fieldIndex)]);
     }
-    if (isObjptr(*opp))
+    objptr value = *opp;
+    if (isObjptr(value)) {
+      *op = value;
       return opp;
+    }
   }
   return NULL;
 }
@@ -484,26 +492,27 @@ static objptr *ME_nextField(struct ME_frame *f) {
 void traverseAndCheck(
   GC_state s,
   objptr *opp,
-  __attribute__((unused)) objptr op,
+  objptr op,
   void *rawArgs)
 {
   struct ME_stack st;
   ME_init(&st);
-  ME_pushVisit(&st, opp, *(uint32_t*)rawArgs);
+  ME_pushVisit(&st, opp, op, *(uint32_t*)rawArgs);
 
   while (st.size > 0) {
     struct ME_frame *top = &(st.frames[st.size - 1]);
     if (top->expanded) {
-      objptr *fieldp = ME_nextField(top);
+      objptr field = BOGUS_OBJPTR;
+      objptr *fieldp = ME_nextField(s, top, &field);
       if (NULL == fieldp)
         st.size--;
       else
-        ME_pushVisit(&st, fieldp, top->childDepth);
+        ME_pushVisit(&st, fieldp, field, top->childDepth);
       continue;
     }
 
     struct ME_frame f = st.frames[--st.size];
-    objptr obj = *(f.opp);
+    objptr obj = f.ptr;
     GC_header header = getHeader(objptrToPointer(obj, NULL));
     pointer p = objptrToPointer (obj, NULL);
     assert (pinType(header) == PIN_ANY);
@@ -604,7 +613,7 @@ static __attribute__((noinline)) void make_entangled(
 {
   struct ME_stack st;
   ME_init(&st);
-  ME_pushVisit(&st, rootp, mea->unpinDepth);
+  ME_pushVisit(&st, rootp, *rootp, mea->unpinDepth);
   st.frames[0].addToRemSet = mea->firstCall;
 
   while (st.size > 0) {
@@ -613,9 +622,10 @@ static __attribute__((noinline)) void make_entangled(
     objptr new_ptr;
 
     if (top->expanded) {
-      objptr *fieldp = ME_nextField(top);
+      objptr field = BOGUS_OBJPTR;
+      objptr *fieldp = ME_nextField(s, top, &field);
       if (NULL != fieldp) {
-        ME_pushVisit(&st, fieldp, top->childDepth);
+        ME_pushVisit(&st, fieldp, field, top->childDepth);
         continue;
       }
 
@@ -635,7 +645,7 @@ static __attribute__((noinline)) void make_entangled(
     }
 
     struct ME_frame f = st.frames[--st.size];
-    objptr ptr = *(f.opp);
+    objptr ptr = f.ptr;
     pointer p_ptr = objptrToPointer(ptr, NULL);
     HM_chunk chunk = HM_getChunkOf(p_ptr);
     GC_header header = getRacyHeader(p_ptr);
@@ -655,7 +665,6 @@ static __attribute__((noinline)) void make_entangled(
       else {
         /* Pin the fields first, then (when this frame has no more fields)
          * the object. The unpin depth of what's reachable may be smaller. */
-        f.ptr = ptr;
         ME_pushExpanded(s, &st, f, p_ptr,
                         pinType(header) == PIN_NONE
                         ? f.unpinDepth
