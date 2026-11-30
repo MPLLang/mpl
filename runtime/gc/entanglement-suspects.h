@@ -6,6 +6,25 @@
 #define SUSPECT_MASK ((GC_header)0x40000000)
 #define SUSPECT_SHIFT 30
 
+/* Each chunk counts the suspect entries that point into it. A concurrent
+ * collection can't see the entries (they sit in the lists of whichever
+ * threads added them), so it can't drop the entry of an object it frees;
+ * instead, it keeps any chunk whose count is nonzero, so that the clear at a
+ * join never writes into a freed chunk (#261). The count goes up when an
+ * entry is added, down when it is cleared or dropped, and moves with the
+ * entry when a local collection forwards it. */
+static inline void ES_countSuspect(objptr op) {
+  __sync_fetch_and_add(&(HM_getChunkOf(objptrToPointer(op, NULL))->numSuspects), 1);
+}
+
+static inline void ES_uncountSuspect(objptr op) {
+  /* (LOCAL_USED_FOR_ASSERT isn't defined yet where this header is included) */
+  __attribute__ ((unused)) uint32_t old =
+    __sync_fetch_and_sub(&(HM_getChunkOf(objptrToPointer(op, NULL))->numSuspects), 1);
+  /* every uncount has a matching count */
+  assert(old > 0);
+}
+
 typedef struct ES_clearArgs {
   HM_chunkList newList;
   uint32_t heapDepth;

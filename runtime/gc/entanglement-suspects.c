@@ -67,6 +67,7 @@ void clear_suspect(
   GC_header newHeader = header & ~(SUSPECT_MASK);
   if (__sync_bool_compare_and_swap(getHeaderp(p), header, newHeader)) {
     /* clearing successful */
+    ES_uncountSuspect(op);
     eargs->numCleared++;
     return;
   }
@@ -102,6 +103,7 @@ void ES_add(GC_state s, HM_chunkList es, objptr op)
     return;
   }
   s->cumulativeStatistics->numSuspectsMarked++;
+  ES_countSuspect(op);
   HM_storeInChunkListWithPurpose(s, es, &op, sizeof(objptr), BLOCK_FOR_SUSPECTS);
 }
 
@@ -286,6 +288,7 @@ void clear_suspect_par_safe(
     GC_header newHeader = header & ~(SUSPECT_MASK);
     if (__sync_bool_compare_and_swap(getHeaderp(p), header, newHeader)) {
       /* clearing successful */
+      ES_uncountSuspect(op);
       return;
     }
     else {

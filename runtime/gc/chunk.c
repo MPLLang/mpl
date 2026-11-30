@@ -109,6 +109,7 @@ HM_chunk HM_initializeChunk(pointer start, pointer end) {
   chunk->decheckState = DECHECK_BOGUS_TID;
   chunk->retireChunk = FALSE;
   chunk->magic = CHUNK_MAGIC;
+  chunk->numSuspects = 0;
 
 #if ASSERT
   /* clear out memory to quickly catch some memory safety errors */
@@ -182,6 +183,10 @@ void HM_freeChunkWithInfo(
   writeFreedBlockInfoFnClosure f,
   enum BlockPurpose purpose)
 {
+  /* No suspect entry points into a chunk that is being freed: whichever
+   * collection frees an object has seen its entry and dropped it, or (a
+   * concurrent collection) keeps the chunk instead. See ES_countSuspect. */
+  assert(0 == chunk->numSuspects);
 
   struct writeChunkInfoArgs args;
   if (NULL != f) {

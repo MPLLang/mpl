@@ -1018,6 +1018,20 @@ void CC_collectWithRoots(
   }
 #endif
 
+  /* Keep the chunks that suspect entries still point into, even though
+   * nothing in them is live: this collection can't find those entries to
+   * drop them, and the clear at a join writes the object's header (#261).
+   * No race with the counts: nothing in these chunks is reachable, so no
+   * entry can be added for them, and a count that goes to zero after it is
+   * read only means the chunk is kept until the next collection. */
+  for (HM_chunk chunk = HM_getChunkListFirstChunk(origList); chunk != NULL; )
+  {
+    HM_chunk next = chunk->nextChunk;
+    if (0 != __atomic_load_n(&(chunk->numSuspects), __ATOMIC_SEQ_CST))
+      saveChunk(chunk, &lists);
+    chunk = next;
+  }
+
   uint64_t bytesSaved =  HM_getChunkListUsedSize(repList);
   uint64_t bytesScanned =  HM_getChunkListUsedSize(repList)
                           + HM_getChunkListUsedSize(origList);
