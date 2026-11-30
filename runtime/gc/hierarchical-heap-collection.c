@@ -1165,8 +1165,8 @@ objptr relocateObject(
  * field changed, it is left alone: the result is the same as that store
  * landing just after the write-back, which can happen anyway.
  * op is the value read from *opp (callIfIsObjptr). The copying phase
- * (forwardHHObjptr) scans only objects no other task can reach, and keeps
- * the plain store. */
+ * (forwardHHObjptr) keeps the plain store: no other task stores into the
+ * fields it writes back (roots, own deque slots, records, fresh copies). */
 static inline void writeBackField(objptr *opp, objptr op, objptr newOp)
 {
   (void)__sync_bool_compare_and_swap(opp, op, newOp);
