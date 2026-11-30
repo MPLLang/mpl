@@ -220,7 +220,15 @@ void Assignable_writeBarrier(
     }
 
   } else {
-    traverseAndCheck(s, &src, src, NULL);
+#if ASSERT && defined(DETECT_ENTANGLEMENT)
+    /* src isn't ordered with this thread, so it came through an entangled
+     * read, which pinned it, and what it reaches, no deeper than the LCA of
+     * its allocator and this thread (manage_entangled). Check that. */
+    uint32_t requiredUnpinDepth = (uint32_t)lcaHeapDepth(
+      getThreadCurrent(s)->decheckState,
+      HM_getChunkOf(srcp)->decheckState);
+    traverseAndCheck(s, &src, src, &requiredUnpinDepth);
+#endif
   }
 
 }
