@@ -784,7 +784,11 @@ void mergeCompletedCCs(GC_state s, HM_HierarchicalHeap hh) {
     assert(HM_HH_getDepth(hh) == HM_HH_getDepth(subhh));
     assert(NULL != subhh->subHeapCompletedCC);
 
-    if (HM_HH_getConcurrentPack(subhh)->ccstate != CC_DONE) {
+    /* Acquire, to pair with the CC's store of CC_DONE (CC_collectAtRoot):
+     * the merge below reads this heap's chunk list, remembered set and
+     * counts, which the CC wrote before that store. */
+    if (__atomic_load_n(&(HM_HH_getConcurrentPack(subhh)->ccstate), __ATOMIC_ACQUIRE)
+        != CC_DONE) {
       // This CC still in progress. Skip.
       cursor = &(subhh->subHeapForCC);
       subhh = *cursor;
