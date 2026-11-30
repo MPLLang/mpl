@@ -84,9 +84,9 @@ Real32 ArrayR32_cas(Real32* a, Word64 i, Real32 x, Real32 y) {
 #define RefQ_cas(r, x, y) __sync_val_compare_and_swap((CPointer*)(r), (x), (y))
 
 static inline
-Objptr RefP_cas(CPointer s, Objptr* r, Objptr x, Objptr y) {
-  Objptr res = __sync_val_compare_and_swap(r, x, y);
-  return Assignable_decheckObjptr(s, (Objptr)r, res);
+Objptr RefP_cas(CPointer s, Objptr r, Objptr x, Objptr y) {
+  Objptr res = __sync_val_compare_and_swap((Objptr*)r, x, y);
+  return Assignable_decheckObjptr(s, r, res);
 }
 
 #define ArrayW8_cas(a, i, x, y) __sync_val_compare_and_swap(((Word8*)(a)) + (i), (x), (y))
@@ -101,9 +101,9 @@ Objptr RefP_cas(CPointer s, Objptr* r, Objptr x, Objptr y) {
 #define ArrayQ_cas(a, i, x, y) __sync_val_compare_and_swap(((CPointer*)(a)) + (i), (x), (y))
 
 static inline
-Objptr ArrayP_cas(CPointer s, Objptr* a, Word64 i, Objptr x, Objptr y) {
-  Objptr res = __sync_val_compare_and_swap(a + i, x, y);
-  return Assignable_decheckObjptr(s, (Objptr)a, res);
+Objptr ArrayP_cas(CPointer s, Objptr a, Word64 i, Objptr x, Objptr y) {
+  Objptr res = __sync_val_compare_and_swap(((Objptr*)a) + i, x, y);
+  return Assignable_decheckObjptr(s, a, res);
 }
 
 static inline void GC_writeBarrier(CPointer s, Objptr obj, CPointer dst, Objptr src) {
