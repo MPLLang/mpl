@@ -1627,6 +1627,17 @@ void tryUnpinOrKeepPinned(GC_state s, HM_remembered remElem, void *rawArgs)
           "forgetting remset entry from " FMTOBJPTR " to " FMTOBJPTR,
           remElem->from, op);
 
+      /** That other entry exists when the unpin depth came from a
+       * down-pointer. But make_entangled lowers the unpin depth of every
+       * object it pins PIN_ANY and adds an entangled entry only for the root
+       * of its traversal, so for a PIN_ANY object this entry may be the only
+       * thing that reaches it. Keep the object: LGC_markAndScan gives it an
+       * entangled entry (addEntangledToRemSet), as for any PIN_ANY object this
+       * collection reaches. The entry itself can still go.
+       */
+      if (pinType(getHeader(objptrToPointer(op, NULL))) == PIN_ANY)
+        LGC_markAndScan(s, remElem, rawArgs);
+
       return;
     }
   }
