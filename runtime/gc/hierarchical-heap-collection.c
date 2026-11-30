@@ -1440,6 +1440,17 @@ void LGC_markAndScan(
   uint32_t opDepth = HM_HH_getDepth(HM_getLevelHead(chunk));
   assert(!hasFwdPtr(p));
   assert(isPinned(op));
+
+  /* Several remembered entries can name this object, and a field
+   * (markAndAdd) can reach and mark it first. In a local collection only
+   * addEntangledToRemSet marks, and both places that mark (here and
+   * markAndAdd) also keep the chunk and queue the fields in the same step.
+   * So a marked object on a kept chunk has been scanned: the entry and
+   * chunk steps below are then no-ops, and its fields aren't queued again.
+   * Test before addEntangledToRemSet, which sets the mark. A pinned chunk
+   * alone says nothing about this object. */
+  assert(!CC_isPointerMarked(p) || chunk->pinnedDuringCollection);
+  bool alreadyScanned = chunk->pinnedDuringCollection && CC_isPointerMarked(p);
   addEntangledToRemSet(s, op, opDepth, args);
 
   if (!isObjptrInToSpace(op, args) && !chunk->pinnedDuringCollection)
@@ -1454,6 +1465,11 @@ void LGC_markAndScan(
         HM_HH_getChunkList(args->fromSpace[opDepth]),
         chunk);
     HM_appendChunk(&(args->pinned[opDepth]), chunk);
+  }
+
+  if (alreadyScanned) {
+    assert(pinType(getHeader(p)) == PIN_ANY);
+    return;
   }
 
   CC_workList_push(s, &(args->worklist), op);
