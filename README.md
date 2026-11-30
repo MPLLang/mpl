@@ -295,9 +295,9 @@ $ mpl [compile-time options...] foo.mlb
 
 MPL has a number of compile-time options derived from MLton, which are
 documented [here](http://mlton.org/CompileTimeOptions). MPL uses the C codegen
-by default. It also has native codegens for x86-64 targets
-(`-codegen vibe-amd64`) and Arm64 targets (`-codegen vibe-arm64`). MPL does not
-support profiling.
+by default. It also has experimental native codegens for x86-64 targets
+(`-codegen vibe-amd64`) and Arm64 targets (`-codegen vibe-arm64`), which have
+not been tested as thoroughly as the C codegen. MPL does not support profiling.
 
 Some useful compile-time options are
 * `-output <NAME>` Give a specific name to the produced executable.
