@@ -964,7 +964,8 @@ void HM_HH_maybeRequestCC(GC_state s) {
   GC_thread thread = getThreadCurrent(s);
   HM_HierarchicalHeap hh = thread->hierarchicalHeap;
 
-  /* Notice that earlier CCs of the leaf heap have finished, at any depth.
+  /* Notice that earlier CCs of the leaf heap have finished, whatever the CC
+   * depth checks below decide.
    * Local collections stay away from a thread whose leaf has CCs outstanding
    * (see minDepthWithoutCC), finished or not, and otherwise the next merge is
    * at the thread's next par or join: without this, a long stretch of
