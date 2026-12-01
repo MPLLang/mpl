@@ -1156,6 +1156,22 @@ objptr relocateObject(
 
 /* ========================================================================= */
 
+/* Write the new address of a forwarded or relocated object back into the
+ * field it was read from, unless the field changed since the collection
+ * read it. In the first phase (markAndAdd) the collection scans, in place,
+ * objects that other tasks can reach (entangled objects and what they
+ * point to), and another task may store into such a field between the
+ * read and the write-back; a plain store would undo that store. If the
+ * field changed, it is left alone: the result is the same as that store
+ * landing just after the write-back, which can happen anyway.
+ * op is the value read from *opp (callIfIsObjptr). The copying phase
+ * (forwardHHObjptr) keeps the plain store: no other task stores into the
+ * fields it writes back (roots, own deque slots, records, fresh copies). */
+static inline void writeBackField(objptr *opp, objptr op, objptr newOp)
+{
+  (void)__sync_bool_compare_and_swap(opp, op, newOp);
+}
+
 /* Is op pinned, but in a chunk this collection is about to free?
  *
  * A pinned object in scope survives the collection only if the collection
@@ -1261,7 +1277,7 @@ void markAndAdd(
     assert(!hasFwdPtr(objptrToPointer(fop, NULL)));
     assert(isObjptrInToSpace(fop, args));
     assert(HM_getObjptrDepth(fop) == opDepth);
-    *opp = fop; // SAM_UNSAFE :: potential bug here because race with reader
+    writeBackField(opp, op, fop); // SAM_UNSAFE :: potential bug here because race with reader
     return;
   }
   else if (CC_isPointerMarked(p)) {
@@ -1299,7 +1315,7 @@ void markAndAdd(
     if (relocateSuccess)
     {
       chunk->retireChunk = true;
-      *opp = op_new;
+      writeBackField(opp, op, op_new);
       assert(!hasFwdPtr(objptrToPointer(op_new, NULL)));
       CC_workList_push(s, &(args->worklist), op_new);
     }
