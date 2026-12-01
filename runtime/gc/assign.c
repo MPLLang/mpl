@@ -221,9 +221,11 @@ void Assignable_writeBarrier(
 
   } else {
 #if ASSERT && defined(DETECT_ENTANGLEMENT)
-    /* src isn't ordered with this thread, so it came through an entangled
-     * read, which pinned it, and what it reaches, no deeper than the LCA of
-     * its allocator and this thread (manage_entangled). Check that. */
+    /* src isn't ordered with this thread. If this thread got it through an
+     * entangled read, that read pinned it, and what it reaches, no deeper
+     * than the LCA of its allocator and this thread (manage_entangled). If
+     * it got src another way, the pin should still be no deeper than that
+     * LCA; that is argued from the code, not tested. Check it. */
     uint32_t requiredUnpinDepth = (uint32_t)lcaHeapDepth(
       getThreadCurrent(s)->decheckState,
       HM_getChunkOf(srcp)->decheckState);
