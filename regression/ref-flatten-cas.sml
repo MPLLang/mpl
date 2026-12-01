@@ -34,11 +34,16 @@ val e = Array.sub (a, 0)
 val old = MLton.Parallel.compareAndSwap e (!e, ref 7)
 val () = show [!old, ! (!e), ! (! (Array.sub (a, 1)))]
 
-(* a ref holding a tuple with a ref in it *)
+(* a ref holding a tuple with a ref in it; the tuple that !r returns needn't
+ * be the one in the ref, so the CAS may or may not swap *)
 val x = ref 0
 val r = ref (x, 1)
 val old = MLton.Parallel.compareAndSwap r (!r, (ref 5, 2))
-val () = show [! (#1 old), #2 old, ! (#1 (!r)), #2 (!r), !x]
+val () = show [! (#1 old), #2 old, !x]
+val () = print (case (! (#1 (!r)), #2 (!r)) of
+                   (5, 2) => "ok\n"   (* swapped *)
+                 | (0, 1) => "ok\n"   (* not swapped *)
+                 | _ => "bad\n")
 
 (* Array_cas on an 'a ref ref array *)
 val z = ref 0
