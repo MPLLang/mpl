@@ -59,14 +59,14 @@ extern Objptr Assignable_readBarrier(CPointer, Objptr, Objptr*);
 extern Objptr Assignable_decheckObjptr(CPointer, Objptr, Objptr);
 
 static inline
-Real64 ArrayR64_cas(Real64* a, Word64 i, Real64 x, Real64 y) {
+Real64 ArrayR64_cas(Objptr a, Word64 i, Real64 x, Real64 y) {
   Word64 result =
     __sync_val_compare_and_swap(((Word64*)a) + i, *((Word64*)&x), *((Word64*)&y));
   return *((Real64*)&result);
 }
 
 static inline
-Real32 ArrayR32_cas(Real32* a, Word64 i, Real32 x, Real32 y) {
+Real32 ArrayR32_cas(Objptr a, Word64 i, Real32 x, Real32 y) {
   Word32 result =
     __sync_val_compare_and_swap(((Word32*)a) + i, *((Word32*)&x), *((Word32*)&y));
   return *((Real32*)&result);
