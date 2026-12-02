@@ -77,8 +77,22 @@ Real32 ArrayR32_cas(Real32* a, Word64 i, Real32 x, Real32 y) {
 #define RefW32_cas(r, x, y) __sync_val_compare_and_swap((Word32*)(r), (x), (y))
 #define RefW64_cas(r, x, y) __sync_val_compare_and_swap((Word64*)(r), (x), (y))
 
-#define RefR32_cas(r, x, y) __sync_val_compare_and_swap((Real32*)(r), (x), (y))
-#define RefR64_cas(r, x, y) __sync_val_compare_and_swap((Real64*)(r), (x), (y))
+// #define RefR32_cas(r, x, y) __sync_val_compare_and_swap((Real32*)(r), (x), (y))
+// #define RefR64_cas(r, x, y) __sync_val_compare_and_swap((Real64*)(r), (x), (y))
+
+static inline
+Real32 RefR32_cas(Objptr r, Real32 x, Real32 y) {
+  Word32 result =
+    __sync_val_compare_and_swap((Word32*)r, *((Word32*)&x), *((Word32*)&y));
+  return *((Real32*)&result);
+}
+
+static inline
+Real64 RefR64_cas(Objptr r, Real64 x, Real64 y) {
+  Word64 result =
+    __sync_val_compare_and_swap((Word64*)r, *((Word64*)&x), *((Word64*)&y));
+  return *((Real64*)&result);
+}
 
 // #define RefP_cas(r, x, y) __sync_val_compare_and_swap((Objptr*)(r), (x), (y))
 #define RefQ_cas(r, x, y) __sync_val_compare_and_swap((CPointer*)(r), (x), (y))
