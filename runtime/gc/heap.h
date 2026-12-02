@@ -17,7 +17,11 @@
  * maxBytesAlloc = 512*7 - limitSlop bytes (LimitCheck.transform in
  * mlton/backend/insert-checks.fun), and GC_collect adds the slop to every
  * request: 512 * 7 bytes in all, chosen there so that such a request, with
- * the chunk descriptor, fits in the smallest block (4K).
+ * the chunk descriptor, fits in the smallest block (4K). The exception is a
+ * big transfer in a block of its own (isolateBigTransfers), such as an
+ * IntInf primitive with constant-folded arguments: its check asks for the
+ * result's bound, which can be larger, and is handled like a bound known
+ * at run time.
  *
  * This must match insert-checks.fun: if the 512*7 there changes, change it
  * here too. The runtime relies on it where a check also asks for a size
