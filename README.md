@@ -183,7 +183,7 @@ with respect to `c`. For example:
   sum of an array `a`
   * `reducem Real.max Real.negInf (0, n) (fn i => f (Real.fromInt i / Real.fromInt n))`
   samples a function `f: real -> real` at `n` evenly-spaced locations in
-  the range `[0.0, 1.0]` to find the maximum value.
+  the range `[0.0, 1.0)` to find the maximum value.
 
 ### The `MLton.Parallel` Structure
 ```
