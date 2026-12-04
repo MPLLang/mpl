@@ -204,6 +204,13 @@ standard equality check for simple types (`char`, `int`, `word`, etc.) and
 a pointer equality check for other types (`array`, `string`, tuples, datatypes,
 etc.). The semantics are a bit murky.
 
+For `real` and `Real32.real`, equality is determined by comparing bits: `0.0`
+and `~0.0` are not equal, and a NaN is equal to a NaN with the same bits. To
+check whether the CAS succeeded, compare the original value with `x` in the
+same way (for example with `MLton.Real64.castToWord` or
+`MLton.Real32.castToWord`), not with `Real.==`, which can disagree with the CAS
+on these values.
+
 `arrayCompareAndSwap (a, i) (x, y)` behaves the same as `compareAndSwap` but
 on arrays instead of references. This performs a CAS at index `i` of array
 `a`, and does not read or write at any other locations of the array.
