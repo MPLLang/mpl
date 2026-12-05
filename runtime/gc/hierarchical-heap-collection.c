@@ -1440,6 +1440,17 @@ void LGC_markAndScan(
   uint32_t opDepth = HM_HH_getDepth(HM_getLevelHead(chunk));
   assert(!hasFwdPtr(p));
   assert(isPinned(op));
+
+  /* Several remembered entries can name this object, and a field
+   * (markAndAdd) can reach and mark it first. In a local collection only
+   * addEntangledToRemSet marks, and both places that mark (here and
+   * markAndAdd) also keep the chunk and queue the fields in the same step.
+   * So a marked object on a kept chunk has been scanned: the entry and
+   * chunk steps below are then no-ops, and its fields aren't queued again.
+   * Test before addEntangledToRemSet, which sets the mark. A pinned chunk
+   * alone says nothing about this object. */
+  assert(!CC_isPointerMarked(p) || chunk->pinnedDuringCollection);
+  bool alreadyScanned = chunk->pinnedDuringCollection && CC_isPointerMarked(p);
   addEntangledToRemSet(s, op, opDepth, args);
 
   if (!isObjptrInToSpace(op, args) && !chunk->pinnedDuringCollection)
@@ -1454,6 +1465,11 @@ void LGC_markAndScan(
         HM_HH_getChunkList(args->fromSpace[opDepth]),
         chunk);
     HM_appendChunk(&(args->pinned[opDepth]), chunk);
+  }
+
+  if (alreadyScanned) {
+    assert(pinType(getHeader(p)) == PIN_ANY);
+    return;
   }
 
   CC_workList_push(s, &(args->worklist), op);
@@ -1626,6 +1642,17 @@ void tryUnpinOrKeepPinned(GC_state s, HM_remembered remElem, void *rawArgs)
       LOG(LM_HH_PROMOTION, LL_INFO,
           "forgetting remset entry from " FMTOBJPTR " to " FMTOBJPTR,
           remElem->from, op);
+
+      /** That other entry exists when the unpin depth came from a
+       * down-pointer. But make_entangled lowers the unpin depth of every
+       * object it pins PIN_ANY and adds an entangled entry only for the root
+       * of its traversal, so for a PIN_ANY object this entry may be the only
+       * thing that reaches it. Keep the object: LGC_markAndScan gives it an
+       * entangled entry (addEntangledToRemSet), as for any PIN_ANY object this
+       * collection reaches. The entry itself can still go.
+       */
+      if (pinType(getHeader(objptrToPointer(op, NULL))) == PIN_ANY)
+        LGC_markAndScan(s, remElem, rawArgs);
 
       return;
     }
