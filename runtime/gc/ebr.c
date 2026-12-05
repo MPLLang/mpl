@@ -32,14 +32,30 @@
 
 #define ANNOUNCEMENT_PADDING 16
 
+/* The epoch and the announcements are shared without a lock, so they are
+ * accessed atomically, with the orders the reclamation relies on:
+ *   - an announcement is stored with release, so that what a processor did
+ *     before announcing (its reads and writes of objects that another
+ *     processor may retire) is visible before the announcement can be
+ *     counted towards freeing them;
+ *   - the epoch is loaded with acquire (in EBR_leaveQuiescentState), so
+ *     that the processor's later reads cannot be satisfied before it: after
+ *     seeing an epoch, it sees the unlinking of what was retired before
+ *     that epoch began.
+ * Leaving a quiescent period also needs a fence; see
+ * EBR_leaveQuiescentState. These are the orders x86-64 and AArch64 need;
+ * the C11 memory model alone would also ask for acquire loads of the
+ * announcements and a fence at every leave. */
 static inline size_t getAnnouncement(EBR_shared ebr, uint32_t pid)
 {
-  return ebr->announce[ANNOUNCEMENT_PADDING * pid];
+  return __atomic_load_n(&(ebr->announce[ANNOUNCEMENT_PADDING * pid]),
+                         __ATOMIC_RELAXED);
 }
 
 static inline void setAnnouncement(EBR_shared ebr, uint32_t pid, size_t ann)
 {
-  ebr->announce[ANNOUNCEMENT_PADDING * pid] = ann;
+  __atomic_store_n(&(ebr->announce[ANNOUNCEMENT_PADDING * pid]), ann,
+                   __ATOMIC_RELEASE);
 }
 
 void EBR_enterQuiescentState(GC_state s, EBR_shared ebr)
@@ -105,7 +121,7 @@ void EBR_leaveQuiescentState(GC_state s, EBR_shared ebr)
   uint32_t mypid = s->procNumber;
   uint32_t numProcs = s->numberOfProcs;
 
-  size_t globalEpoch = ebr->epoch;
+  size_t globalEpoch = __atomic_load_n(&(ebr->epoch), __ATOMIC_ACQUIRE);
   size_t myann = getAnnouncement(ebr, mypid);
   size_t myEpoch = UNPACK_EPOCH(myann);
   assert(globalEpoch >= myEpoch);
@@ -131,6 +147,17 @@ void EBR_leaveQuiescentState(GC_state s, EBR_shared ebr)
   }
 
   setAnnouncement(ebr, mypid, PACK(globalEpoch, 0));
+
+  /* Leaving a quiescent period. While this processor's announcement has the
+   * quiescent bit, the others count it as up to date in every epoch, so
+   * they can advance the epoch and free what they retired. The store above
+   * clears the bit, but a store may become visible after later loads of
+   * other locations, on x86-64 too (its store buffer). The fence makes the
+   * store visible before this processor reads anything the others may
+   * retire. Quiescent periods are rare (the concurrent collector's, on
+   * hhEBR), and so is the fence. */
+  if (UNPACK_QBIT(myann))
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
 void EBR_retire(GC_state s, EBR_shared ebr, void *ptr)
