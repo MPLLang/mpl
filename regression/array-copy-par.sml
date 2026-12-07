@@ -4,8 +4,9 @@
  * or free what the parent's array then points to. Each round the child makes
  * fresh lists, copies them into the parent's array, and allocates enough for its
  * local collections to run before the join; the parent then checks every slot.
- * Also: overlapping copies within one array, both ways, of lists and of
- * elements with both pointer and non-pointer fields.
+ * Then copies from a suspect array (one a child copied into), which go
+ * through the read barrier. Last, overlapping copies within one array, both
+ * ways, of lists and of elements with both pointer and non-pointer fields.
  *)
 
 val n = 500
@@ -59,6 +60,45 @@ fun test how =
   end
 
 val () = List.app test ["Array.copy", "ArraySlice.copy", "Array.copyVec"]
+
+(* copies from a suspect: the child's copy into the parent's array a makes a a
+ * suspect; the child then copies from a into its own array, into another of
+ * the parent's arrays, and onto a itself, shifted right by 1 *)
+fun fromSuspect () =
+  let
+    fun round (r, bad) =
+      if r > rounds then bad
+      else
+        let
+          val a : int list array = Array.array (n, [])
+          val c : int list array = Array.array (n, [])
+          fun child () =
+            let
+              val b = Array.tabulate (n, fn i => mkList (i * 7 + r))
+              val () = Array.copy {src = b, dst = a, di = 0}
+              val own : int list array = Array.array (n, [])
+              val () = Array.copy {src = a, dst = own, di = 0}
+              val () = Array.copy {src = a, dst = c, di = 0}
+              val () = ArraySlice.copy {src = ArraySlice.slice (a, 0, SOME (n - 1)), dst = a, di = 1}
+              val bad = Array.foldli (fn (i, l, k) => if okList (i * 7 + r) l then k else k + 1) 0 own
+              val x = churn 20000
+            in
+              if x < 0 then ~1 else bad
+            end
+          val (badOwn, _) = ForkJoin.par (child, fn () => churn 10)
+          val _ = churn 20000
+          val badC = Array.foldli (fn (i, l, k) => if okList (i * 7 + r) l then k else k + 1) 0 c
+          val badA = Array.foldli (fn (i, l, k) =>
+            if okList (Int.max (i - 1, 0) * 7 + r) l then k else k + 1) 0 a
+        in
+          round (r + 1, bad + badOwn + badC + badA)
+        end
+    val bad = round (1, 0)
+  in
+    print ("copies from a suspect: " ^ (if bad = 0 then "ok" else "WRONG " ^ Int.toString bad) ^ "\n")
+  end
+
+val () = fromSuspect ()
 
 (* overlapping copies of 7 elements: right by 1 (copied from the end) and left by 1 *)
 fun showList l = "[" ^ String.concatWith "," (List.map Int.toString l) ^ "]"

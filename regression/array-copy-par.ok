@@ -1,6 +1,7 @@
 Array.copy into a parent's array: ok
 ArraySlice.copy into a parent's array: ok
 Array.copyVec into a parent's array: ok
+copies from a suspect: ok
 shift right: [0,0] [0,0] [1,1] [2,2] [3,3] [4,4] [5,5] [6,6]
 shift left: [1,1] [2,2] [3,3] [4,4] [5,5] [6,6] [7,7] [7,7]
 mixed shift right: (0,0,[0]) (0,0,[0]) (1,10,[1]) (2,20,[2]) (3,30,[3]) (4,40,[4]) (5,50,[5]) (6,60,[6])
