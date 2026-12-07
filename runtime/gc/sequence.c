@@ -117,10 +117,11 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
     for (uint16_t j = 0; j < numObjptrs; j++) {
       objptr *fromField = (objptr*)(from + bytesNonObjptrs + j * OBJPTR_SIZE);
       objptr *toField = (objptr*)(to + bytesNonObjptrs + j * OBJPTR_SIZE);
-      /* The field first, with an acquire load, then the suspect bit: if a
-       * writer stores a new pointer here and marks src a suspect, a load of
-       * that pointer then sees the mark. Testing the bit first could miss
-       * both the mark and the read barrier. */
+      /* The field first, with an acquire load, then the suspect bit. A
+       * writer's barrier marks src a suspect before the writer stores a new
+       * pointer here, so a load that sees the pointer then sees the mark
+       * (under C11's model, only if that store is a release store). Testing
+       * the bit first could miss both the mark and the read barrier. */
       objptr value = __atomic_load_n (fromField, __ATOMIC_ACQUIRE);
       if (ES_contains (NULL, src))
         value = Assignable_readBarrier (s, src, fromField);
