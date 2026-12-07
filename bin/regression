@@ -169,7 +169,11 @@ for f in *.sml; do
         esac
         echo "testing $f"
         unset extraFlags
+        extraMlb=""
         case "$f" in
+        array-copy-par)
+                extraMlb='$(SML_LIB)/basis/fork-join.mlb'
+        ;;
         exn-history*)
                 extraFlags[${#extraFlags[@]}]="-const"
                 extraFlags[${#extraFlags[@]}]="Exn.keepHistory true"
@@ -198,6 +202,7 @@ for f in *.sml; do
         echo "\$(SML_LIB)/basis/basis.mlb
                 \$(SML_LIB)/basis/mlton.mlb
                 \$(SML_LIB)/basis/sml-nj.mlb
+                $extraMlb
                 ann
                         \"allowFFI true\"
                         \"allowOverload true\"
