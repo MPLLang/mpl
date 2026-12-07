@@ -70,9 +70,20 @@ pointer indexSequenceAtObjptrIndex (GC_state s, pointer a,
 #endif
 
 
-/* GC_sequenceCopy (ad, as, as, ss, l)
+/* GC_sequenceCopy (ad, ds, as, ss, l)
  *
- * Copy l elements of as starting at ss to ad starting at as.
+ * Copy l elements of as starting at ss to ad starting at ds.
+ *
+ * Elements with no pointers are copied with one memmove. Elements with
+ * pointers are copied one at a time, each pointer through the read barrier
+ * (when the source is a suspect, as the compiled read's fast path checks) and
+ * the write barrier, as Array.sub and Array.update do: a memmove would store
+ * pointers into ad with no write barrier, so a down-pointer would be neither
+ * pinned nor remembered, and the local collections of the task that owns its
+ * target could move or free what ad then points to. (MLton marks the card map
+ * here for the same reason.) Since the barriers may change the frontier, the
+ * compiler's declaration of this call (CFunction.gcSequenceCopy) says
+ * modifiesFrontier, as theirs do.
  */
 void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, size_t l) {
   GC_header header;
@@ -86,5 +97,32 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
   assert (tag == SEQUENCE_TAG);
 
   eltSize = bytesNonObjptrs + (numObjptrs * OBJPTR_SIZE);
-  GC_memmove (as + eltSize * ss, ad + eltSize * ds, eltSize * l);
+  if (numObjptrs == 0 or l == 0) {
+    GC_memmove (as + eltSize * ss, ad + eltSize * ds, eltSize * l);
+    return;
+  }
+
+  objptr dst = pointerToObjptr (ad, NULL);
+  objptr src = pointerToObjptr (as, NULL);
+  /* When the ranges overlap with the destination after the source, copy from
+   * the last element down, as memmove would. Elements never overlap partly:
+   * both ranges are whole elements of the same size. */
+  bool backward = (ad == as) and (ds > ss);
+  for (size_t k = 0; k < l; k++) {
+    size_t i = backward ? l - 1 - k : k;
+    pointer from = as + eltSize * (ss + i);
+    pointer to = ad + eltSize * (ds + i);
+    if (bytesNonObjptrs > 0)
+      GC_memmove (from, to, bytesNonObjptrs);
+    for (uint16_t j = 0; j < numObjptrs; j++) {
+      objptr *fromField = (objptr*)(from + bytesNonObjptrs + j * OBJPTR_SIZE);
+      objptr *toField = (objptr*)(to + bytesNonObjptrs + j * OBJPTR_SIZE);
+      objptr value =
+        ES_contains (NULL, src)
+        ? Assignable_readBarrier (s, src, fromField)
+        : *fromField;
+      Assignable_writeBarrier (s, dst, toField, value);
+      *toField = value;
+    }
+  }
 }
