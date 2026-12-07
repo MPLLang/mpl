@@ -81,9 +81,9 @@ pointer indexSequenceAtObjptrIndex (GC_state s, pointer a,
  * pointers into ad with no write barrier, so a down-pointer would be neither
  * pinned nor remembered, and the local collections of the task that owns its
  * target could move or free what ad then points to. (MLton marks the card map
- * here for the same reason.) Since the barriers may change the frontier, the
- * compiler's declaration of this call (CFunction.gcSequenceCopy) says
- * modifiesFrontier, as theirs do.
+ * here for the same reason.) The compiler declares the barriers'
+ * calls with modifiesFrontier, so its declaration of this call
+ * (CFunction.gcSequenceCopy) says so too.
  */
 void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, size_t l) {
   GC_header header;
@@ -117,10 +117,13 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
     for (uint16_t j = 0; j < numObjptrs; j++) {
       objptr *fromField = (objptr*)(from + bytesNonObjptrs + j * OBJPTR_SIZE);
       objptr *toField = (objptr*)(to + bytesNonObjptrs + j * OBJPTR_SIZE);
-      objptr value =
-        ES_contains (NULL, src)
-        ? Assignable_readBarrier (s, src, fromField)
-        : *fromField;
+      /* The field first, with an acquire load, then the suspect bit: if a
+       * writer stores a new pointer here and marks src a suspect, a load of
+       * that pointer then sees the mark. Testing the bit first could miss
+       * both the mark and the read barrier. */
+      objptr value = __atomic_load_n (fromField, __ATOMIC_ACQUIRE);
+      if (ES_contains (NULL, src))
+        value = Assignable_readBarrier (s, src, fromField);
       Assignable_writeBarrier (s, dst, toField, value);
       *toField = value;
     }
