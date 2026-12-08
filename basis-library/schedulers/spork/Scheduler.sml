@@ -1408,8 +1408,7 @@ struct
     if HH.getDepth originalThread = 0 then ()
     else die (fn _ => "scheduler bug: root depth <> 0")
   val _ = HH.setDepth (originalThread, 1)
-  (* setDepth doesn't move the thread off its depth-0 chunk; start a fresh
-   * depth-1 chunk, so the program's top-level objects aren't in the root heap. *)
+  (* Leave the depth-0 chunk, so top-level objects aren't in the root heap. *)
   val _ = HH.forceLeftHeap (myWorkerId (), originalThread)
 
   (* implicitly attaches worker child heaps *)

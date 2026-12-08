@@ -856,8 +856,7 @@ void HM_HHC_collectLocal(GC_state s, uint32_t desiredScope)
   }
   thread->currentChunk = lastChunk;
 
-  /* Don't resume in a depth-0 chunk: depth 0 is never collected, so
-   * anything stored into an object there would be pinned until exit. */
+  /* Don't resume in a depth-0 chunk: what's stored there stays pinned. */
   if (lastChunk != NULL &&
       (!lastChunk->mightContainMultipleObjects || lastChunkDepth == 0))
   {
