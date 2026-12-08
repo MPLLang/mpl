@@ -856,19 +856,10 @@ void HM_HHC_collectLocal(GC_state s, uint32_t desiredScope)
   }
   thread->currentChunk = lastChunk;
 
-  /* Never resume allocating in a chunk of the root heap (depth 0) once the
-   * thread is deeper: the root heap is never collected, and anything stored
-   * into an object there is pinned until exit. */
-  bool resumeAtDepth0 =
-    lastChunk != NULL && lastChunkDepth == 0 && thread->currentDepth > 0;
-  if (resumeAtDepth0 && lastChunk->mightContainMultipleObjects) {
-    LOG(LM_HH_COLLECTION, LL_DEBUG,
-        "not resuming in a depth-0 chunk at depth %"PRIu32,
-        thread->currentDepth);
-  }
-
+  /* Don't resume in a depth-0 chunk: depth 0 is never collected, so
+   * anything stored into an object there would be pinned until exit. */
   if (lastChunk != NULL &&
-      (!lastChunk->mightContainMultipleObjects || resumeAtDepth0))
+      (!lastChunk->mightContainMultipleObjects || lastChunkDepth == 0))
   {
     if (!HM_HH_extend(s, thread, GC_HEAP_LIMIT_SLOP))
     {
