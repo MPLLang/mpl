@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-check-${{ github.ref }}
+  group: docs-check-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,6 +53,5 @@ jobs:
           args: >-
             --include-fragments --index-files index.html
             --root-dir ${{ github.workspace }}/_site-check
-            --max-retries 3 --accept '200..=299,429'
+            --accept '200..=299,429'
             --no-progress '_site-check/**/*.html'
-          token: ${{ secrets.GITHUB_TOKEN }}
