@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="230" viewBox="0 0 900 230" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="900" height="230" fill="#ffffff"/>
+  <text x="450" y="40" text-anchor="middle" fill="#333">one block (a chunk may span several; its objects all begin in the first)</text>
+  <!-- regions -->
+  <rect x="80" y="60" width="150" height="50" fill="#f4c7a1" stroke="#333"/>
+  <text x="155" y="82" text-anchor="middle">HM_chunk</text>
+  <text x="155" y="100" text-anchor="middle">descriptor</text>
+  <rect x="230" y="60" width="60" height="50" fill="#e0e0e0" stroke="#333"/>
+  <text x="260" y="82" text-anchor="middle">start</text>
+  <text x="260" y="100" text-anchor="middle">gap</text>
+  <rect x="290" y="60" width="290" height="50" fill="#a9cbe8" stroke="#333"/>
+  <text x="435" y="90" text-anchor="middle">objects</text>
+  <rect x="580" y="60" width="240" height="50" fill="#ffffff" stroke="#333"/>
+  <text x="700" y="90" text-anchor="middle">free space</text>
+  <!-- pointers -->
+  <g stroke="#333" fill="#333">
+    <line x1="80" y1="170" x2="80" y2="120"/><polygon points="75,125 85,125 80,115"/>
+    <line x1="290" y1="170" x2="290" y2="120"/><polygon points="285,125 295,125 290,115"/>
+    <line x1="580" y1="170" x2="580" y2="120"/><polygon points="575,125 585,125 580,115"/>
+    <line x1="820" y1="170" x2="820" y2="120"/><polygon points="815,125 825,125 820,115"/>
+  </g>
+  <text x="80" y="190" text-anchor="middle">chunk</text>
+  <text x="80" y="208" text-anchor="middle" fill="#555" font-size="12">(block-aligned)</text>
+  <text x="290" y="190" text-anchor="middle">HM_getChunkStart</text>
+  <text x="580" y="190" text-anchor="middle">frontier</text>
+  <text x="820" y="190" text-anchor="middle">limit</text>
+</svg>
