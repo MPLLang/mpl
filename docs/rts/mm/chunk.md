@@ -13,14 +13,15 @@ parent: Memory Management
 {:toc}
 
 A **chunk** is a contiguous, block-aligned region of memory that holds
-[Heap Objects](object.html). Every [heap](heap.html) stores its objects in a
+[Heap Objects](object.html) or other run-time data. Every [heap](heap.html) stores its objects in a
 list of chunks. Each chunk begins with its metadata, the **chunk descriptor**,
 which is the type
 [`HM_chunk`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L45-L90)
 in `runtime/gc/chunk.h`.
 
 Chunks are made of **blocks**, which come from the run-time system's
-**block allocator**. This page describes the code as of commit `10112587c`.
+[Block Allocator](block-allocator.html). This page describes the code as of
+commit `10112587c`.
 
 ## Blocks, chunks and chunk lists
 
@@ -48,14 +49,18 @@ After the descriptor comes an optional **start gap**, then the objects. The
 objects end at the chunk's **frontier**; the space from the frontier to the
 chunk's **limit** (its end) is free.
 [`HM_getChunkStart`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.c#L427-L429)
-gives the address just past the descriptor and the gap. Allocation moves the
-frontier forward; the functions that update it are typically used to
-[reflect bumps made by the mutator](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L291-L304).
+gives the address just past the descriptor and the gap. The mutator allocates
+by bumping its own frontier; the run-time system copies it into the chunk's
+`frontier` field
+([comment](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L291-L304)).
+The figure shows a chunk of one block.
 
 ![Layout of a chunk]({{site.baseurl}}/assets/chunk-layout.png){:width="85%"}
 
-The start gap holds data that is not an ML object, such as a heap record,
-[at the front of the chunk](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L57-L63).
+Only the fixed-size allocator, which holds heap records and union-find nodes,
+makes a start gap: it keeps a pointer to the allocator there, so that a freed
+element can find its owner
+([`fixed-size-allocator.c`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/fixed-size-allocator.c#L84-L96)).
 [`HM_shiftChunkStart`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.c#L431-L452)
 makes the gap: it must fit in one byte, ends on an 8-byte boundary, and can
 only grow while the chunk holds no objects.
@@ -108,17 +113,18 @@ The block allocator may hand out more blocks than requested. The chunk's
 `limit` still follows the rounded request, and its `numBlocks` field records
 how many blocks the chunk owns.
 [`HM_freeChunk`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.c#L180-L219)
-returns all of them to the block allocator.
+returns all of them to the [Block Allocator](block-allocator.html).
 
 To give a thread more room,
 [`HM_HH_extend`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/hierarchical-heap.c#L616-L669)
-adds a new chunk to the thread's heap, points the chunk's `levelHead` at that
-heap, and makes it the thread's current chunk.
+adds a new chunk to the thread's heap at its current depth (making that heap
+if needed), sets the chunk's `levelHead` to the heap's union-find node, and
+makes it the thread's current chunk.
 
 ## Chunk descriptor
 
-As of commit `10112587c`, `struct HM_chunk` has the fields below, in this
-order. None of them is declared `_Atomic`. The struct is 8-byte aligned, and a
+`struct HM_chunk` has the fields below, in this order. The struct is 8-byte
+aligned, and a
 compile-time assertion checks that its size is
 [a multiple of 8](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L108-L109).
 
@@ -137,11 +143,13 @@ compile-time assertion checks that its size is
   [Local Garbage Collection](lgc.html), to mark which chunks hold pinned
   objects. It is always false
   [outside a collection](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L65-L67).
-* `retireChunk` (`bool`): the comment says it is
-  [set during entanglement in "safe" mode](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L69-L72),
-  to help disable local collections for a while. When a local collection
-  frees a heap's chunks, it hands a chunk with this flag set to epoch-based
-  reclamation (`HM_EBR_retire`)
+* `retireChunk` (`bool`): set when a local collection moves an object out of
+  the chunk while it processes remembered-set entries
+  ([`hierarchical-heap-collection.c`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/hierarchical-heap-collection.c#L1296-L1302)),
+  and on the last chunk of a concurrent list when another list is appended
+  ([`concurrent-list.c`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/concurrent-list.c#L210-L214)).
+  When a local collection frees a heap's chunks, it hands a chunk with this
+  flag set to epoch-based reclamation (`HM_EBR_retire`)
   [instead of freeing it](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/hierarchical-heap-collection.c#L735-L744).
 * `mightContainMultipleObjects` (`bool`): true in a new chunk; false in a
   chunk that holds a single large sequence or a call-stack.
@@ -151,12 +159,12 @@ compile-time assertion checks that its size is
 * `container` (`SuperBlock`) and `numBlocks` (`size_t`): where the chunk's
   blocks came from (a superblock, or `NULL` for a megablock; see below) and how
   many there are. Freeing the chunk uses both to give the blocks back.
-* `decheckState` (`decheck_tid_t`): used by
-  [Entanglement Detection and Management](../em). When a chunk is added to a
-  thread's heap, it is set from the thread's `decheckState` if the run-time
-  system is built with `DETECT_ENTANGLEMENT`, and to `DECHECK_BOGUS_TID`
-  otherwise
-  ([`HM_HH_extend`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/hierarchical-heap.c#L646-L650)).
+* `decheckState` (`decheck_tid_t`): the id of the task that allocated in the
+  chunk. [Entanglement Detection and Management](../em) compares it with the
+  reading task's id
+  ([`manage_entangled`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/decheck.c#L463-L470)).
+  It is `DECHECK_BOGUS_TID` when the program is compiled with
+  `-detect-entanglement false`.
 * `magic` (`uint32_t`): set to
   [`CHUNK_MAGIC`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/chunk.h#L25)
   (`0xcafeface`) and checked by assertions. Freeing a chunk overwrites it with
@@ -169,115 +177,3 @@ compile-time assertion checks that its size is
   It is not declared `_Atomic`, but the comment says it is accessed only
   atomically, and the counting functions use atomic built-ins
   ([`ES_countSuspect`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/entanglement-suspects.h#L16-L26)).
-
-## The block allocator
-
-The block allocator hands out groups of contiguous blocks. Its header comment
-says it is inspired by Hoard, the multithreaded allocator of Berger et al.
-([`block-allocator.h`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L7-L12)).
-Each processor has its own local allocator,
-[`BlockAllocator`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L148-L162),
-and all processors share one
-[`GlobalBlockAllocator`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L165-L175)
-([`GC_lateInit`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L717),
-[`GC_duplicate`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L753)).
-
-A request for some number of blocks is rounded up to a power of two,
-2<sup>c</sup> blocks; c is the request's **size class**
-([`computeSizeClass`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L185-L191)).
-Where the blocks come from depends on c and two run-time options,
-`superblock-threshold` (default 7) and `megablock-threshold` (default 18)
-([`allocateBlocksWithPurpose`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L554-L606)).
-
-### Superblocks
-
-A request with c below `superblock-threshold` is served by the processor's
-local allocator, from **superblocks**. A superblock is one block for its own
-metadata,
-[`SuperBlock`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L74-L110),
-followed by 2<sup>`superblock-threshold`</sup> blocks (128 by default)
-([`mmapNewSuperBlocks`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L260-L289)).
-A superblock serves one size class at a time, in groups of 2<sup>c</sup>
-blocks, from its free list or from its unused space
-([`allocateInSuperBlock`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L292-L335)).
-A completely empty superblock can switch to another size class.
-
-The local allocator keeps its superblocks in lists, by size class and by
-[fullness group](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L132-L140):
-`COMPLETELY_FULL`, `NEARLY_FULL`, `SOMEWHAT_FULL` and `NEARLY_EMPTY`. One more
-list holds the `COMPLETELY_EMPTY` superblocks of all size classes.
-[`fullness`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L31-L48)
-picks the group from the number of free blocks and the run-time option
-`emptiness-fraction` (default 0.25). To allocate, the allocator takes the
-first superblock in the `NEARLY_FULL`, `SOMEWHAT_FULL` or `NEARLY_EMPTY` list
-of the size class, in that order, and then a completely empty one
-([`tryAllocateAndAdjustSuperBlocks`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L360-L402)).
-If there is none, it maps new superblocks: enough to cover
-`alloc-blocks-min-size` bytes (1024 blocks by default), or a single superblock
-if that mapping fails.
-
-Blocks freed by the processor that owns their superblock go straight back to
-the superblock's free list. Blocks of another processor's superblock are
-pushed, with a compare-and-swap, onto that processor's `firstFreedByOther`
-list
-([`freeBlocks`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L680-L692)).
-The owner moves them into its own lists the next time it serves a request
-from its superblocks
-([`clearOutOtherFrees`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L419-L439)).
-
-### Megablocks
-
-A request with c at or above `superblock-threshold` is a **megablock**, and
-goes to the global allocator. A freed megablock whose size class is below
-`megablock-threshold` is kept, in a list for its size class, under a mutex
-([`freeMegaBlock`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L442-L472)).
-A new request reuses a kept megablock of its own size class or the next one
-up, if one is big enough
-([`tryFindMegaBlock`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L475-L524)).
-Otherwise it maps a new one. A megablock of size class `megablock-threshold`
-or more is never kept: freeing it unmaps it.
-
-As of commit `10112587c`, those large megablocks are the only memory the block
-allocator returns to the operating system. Superblocks and smaller megablocks
-are kept for reuse.
-
-`mmap` only guarantees page alignment. When the block size is larger than a
-page,
-[`mmapBlockAligned`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L236-L257)
-maps a little extra and releases the excess, so that blocks stay aligned.
-
-### Purposes and debugging
-
-Each request names a **purpose**,
-[`BlockPurpose`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L20-L32),
-such as `BLOCK_FOR_HEAP_CHUNK` or `BLOCK_FOR_REMEMBERED_SET`. The allocators
-count the blocks allocated and freed for each purpose, and
-[`logCurrentBlockUsage`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L741-L845)
-logs those counts.
-
-With the run-time option `debug-keep-free-blocks`, freed blocks are never
-reused. Each one is stamped with a magic number and a short description of
-what freed it, to help find accesses to freed memory in a debugger
-([`block-allocator.h`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.h#L34-L40),
-[`freeBlocks`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/block-allocator.c#L631-L656)).
-
-## Run-time options
-
-These options go between `@mpl` and `--` on a program's command line, as in
-[Common Commands](../../common-cmds.html). They are parsed in
-[`processAtMLton`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L344-L393)
-(`debug-keep-free-blocks`
-[earlier in the same function](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L208-L210)).
-[`GC_init`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L563-L587)
-sets the defaults and
-[checks the values](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/init.c#L675-L701)
-after parsing.
-
-| Option | Default | Meaning |
-|---|---|---|
-| `block-size` (or `min-chunk`) | the larger of the page size and 4096 bytes | The block size. A power of two, and a multiple of the page size. |
-| `alloc-blocks-min-size` | 1024 blocks | How much memory to map at once for new superblocks (rounded up to whole superblocks). A positive multiple of the block size. |
-| `superblock-threshold` | 7 | Size classes below it come from superblocks, which hold 2<sup>`superblock-threshold`</sup> blocks. At least 1, and at most `megablock-threshold`. |
-| `megablock-threshold` | 18 | Megablocks of this size class or more are unmapped when freed. At least 1. |
-| `emptiness-fraction` | 0.25 | Sets the bounds of the fullness groups. Strictly between 0 and 0.5. |
-| `debug-keep-free-blocks` | off | Never reuse freed blocks (for debugging). |
