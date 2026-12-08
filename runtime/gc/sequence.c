@@ -74,16 +74,10 @@ pointer indexSequenceAtObjptrIndex (GC_state s, pointer a,
  *
  * Copy l elements of as starting at ss to ad starting at ds.
  *
- * Elements with no pointers are copied with one memmove. Elements with
- * pointers are copied one at a time, each pointer through the read barrier
- * (when the source is a suspect, as the compiled read's fast path checks) and
- * the write barrier, as Array.sub and Array.update do: a memmove would store
- * pointers into ad with no write barrier, so a down-pointer would be neither
- * pinned nor remembered, and the local collections of the task that owns its
- * target could move or free what ad then points to. (MLton marks the card map
- * here for the same reason.) The compiler declares the barriers'
- * calls with modifiesFrontier, so its declaration of this call
- * (CFunction.gcSequenceCopy) says so too.
+ * Elements with pointers are copied one at a time, each pointer through the
+ * read barrier (when as is a suspect) and the write barrier, as Array.sub and
+ * Array.update do: a memmove would leave down-pointers into ad neither pinned
+ * nor remembered.
  */
 void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, size_t l) {
   GC_header header;
@@ -104,9 +98,7 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
 
   objptr dst = pointerToObjptr (ad, NULL);
   objptr src = pointerToObjptr (as, NULL);
-  /* When the ranges overlap with the destination after the source, copy from
-   * the last element down, as memmove would. Elements never overlap partly:
-   * both ranges are whole elements of the same size. */
+  /* Overlap with ad after as: copy from the last element down, as memmove would. */
   bool backward = (ad == as) and (ds > ss);
   for (size_t k = 0; k < l; k++) {
     size_t i = backward ? l - 1 - k : k;
@@ -117,11 +109,8 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
     for (uint16_t j = 0; j < numObjptrs; j++) {
       objptr *fromField = (objptr*)(from + bytesNonObjptrs + j * OBJPTR_SIZE);
       objptr *toField = (objptr*)(to + bytesNonObjptrs + j * OBJPTR_SIZE);
-      /* The field first, with an acquire load, then the suspect bit. A
-       * writer's barrier marks src a suspect before the writer stores a new
-       * pointer here, so a load that sees the pointer then sees the mark
-       * (under C11's model, only if that store is a release store). Testing
-       * the bit first could miss both the mark and the read barrier. */
+      /* The field (acquire) before the suspect bit, as the read barrier's fast
+       * path does: testing the bit first could miss a writer's mark. */
       objptr value = __atomic_load_n (fromField, __ATOMIC_ACQUIRE);
       if (ES_contains (NULL, src))
         value = Assignable_readBarrier (s, src, fromField);

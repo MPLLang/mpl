@@ -1,13 +1,9 @@
-(* Array.copy, ArraySlice.copy and Array.copyVec of 5 or more pointers into an
- * array allocated by a parent task. Each pointer copied is a down-pointer, which
- * must go through the write barrier, or the child's local collections may move
- * or free what the parent's array then points to. Each round the child makes
- * fresh lists, copies them into the parent's array, and allocates enough for its
- * local collections to run before the join; the parent then checks every slot.
- * Then copies from a suspect array (one a child copied into), which go
- * through the read barrier. Last, overlapping copies within one array, both
- * ways, of lists and of elements with both pointer and non-pointer fields.
- *)
+(* Array.copy, ArraySlice.copy and Array.copyVec of 5 or more pointers into a
+ * parent task's array: each is a down-pointer, so it needs the write barrier.
+ * The child allocates enough for its local collections to run before the join;
+ * the parent then checks every slot. Then copies from a suspect array (the read
+ * barrier), and overlapping copies within one array, both ways, of lists and of
+ * elements with pointer and non-pointer fields. *)
 
 val n = 500
 val rounds = 20
