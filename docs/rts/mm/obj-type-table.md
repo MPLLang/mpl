@@ -90,11 +90,12 @@ the program's
 
 ## Fixed entries
 
-The first eleven entries are the same in every program. Their indices are
-constants in
+The first eleven indices are fixed in every program: they are constants in
 [`object.h`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/object.h#L150-L163),
 and the compiler puts the matching types first, in the same order
-([`ObjectType.basic`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/backend/rep-type.fun#L630-L671)).
+([`ObjectType.basic`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/backend/rep-type.fun#L644-L671)).
+The layouts of entries 1 (thread) and 2 (weak gone) depend on the target, and
+the thread entry's also on `-detect-entanglement`.
 
 | Index | Constant | Type |
 |---|---|---|
@@ -116,7 +117,7 @@ through macros such as `GC_STACK_HEADER` and `GC_THREAD_HEADER`
 The two fill types are used by
 [`fillGap`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/runtime/gc/gap.c#L9-L47),
 which fills a gap in memory with dummy objects. A comment there says it hasn't
-been tested much, and as of `10112587c` nothing calls it.
+been tested much, and nothing calls it.
 
 ## How the compiler builds the table
 
@@ -142,16 +143,9 @@ turns each type into the run-time form. For a normal object or a sequence,
 counts the components from the first pointer on.
 
 Every code generator writes the table through the C code generator's
-`outputDeclarations`: the C code generator itself
-([`c-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/c-codegen/c-codegen.fun#L1962-L1968)),
-the `amd64` and `x86` code generators
-([`amd64-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/amd64-codegen/amd64-codegen.fun#L116),
-[`x86-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/x86-codegen/x86-codegen.fun#L118)),
-the LLVM code generator
-([`llvm-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/llvm-codegen/llvm-codegen.fun#L2054)),
-and the code generators built on `CCodegen.outputWith`
-([`vibe-amd64-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/vibe-amd64-codegen/vibe-amd64-codegen.fun#L925),
-[`vibe-arm64-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/vibe-arm64-codegen/vibe-arm64-codegen.fun#L801)).
+`outputDeclarations`
+([`c-codegen.fun`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/c-codegen/c-codegen.fun#L1962-L1968));
+the native and LLVM code generators call it too.
 There,
 [`declareObjectTypes`](https://github.com/MPLLang/mpl/blob/10112587ce05b4c2d0eeee37ff002a373960927d/mlton/codegen/c-codegen/c-codegen.fun#L729-L786)
 prints the table as a static C array, one entry per line, with its index in a
