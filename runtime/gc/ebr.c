@@ -34,12 +34,14 @@
 
 static inline size_t getAnnouncement(EBR_shared ebr, uint32_t pid)
 {
-  return ebr->announce[ANNOUNCEMENT_PADDING * pid];
+  return __atomic_load_n(&(ebr->announce[ANNOUNCEMENT_PADDING * pid]),
+                         __ATOMIC_RELAXED);
 }
 
 static inline void setAnnouncement(EBR_shared ebr, uint32_t pid, size_t ann)
 {
-  ebr->announce[ANNOUNCEMENT_PADDING * pid] = ann;
+  __atomic_store_n(&(ebr->announce[ANNOUNCEMENT_PADDING * pid]), ann,
+                   __ATOMIC_RELEASE);
 }
 
 void EBR_enterQuiescentState(GC_state s, EBR_shared ebr)
@@ -105,7 +107,7 @@ void EBR_leaveQuiescentState(GC_state s, EBR_shared ebr)
   uint32_t mypid = s->procNumber;
   uint32_t numProcs = s->numberOfProcs;
 
-  size_t globalEpoch = ebr->epoch;
+  size_t globalEpoch = __atomic_load_n(&(ebr->epoch), __ATOMIC_ACQUIRE);
   size_t myann = getAnnouncement(ebr, mypid);
   size_t myEpoch = UNPACK_EPOCH(myann);
   assert(globalEpoch >= myEpoch);
@@ -131,6 +133,16 @@ void EBR_leaveQuiescentState(GC_state s, EBR_shared ebr)
   }
 
   setAnnouncement(ebr, mypid, PACK(globalEpoch, 0));
+
+  /* Leaving a quiescent period. While this processor's announcement has the
+   * quiescent bit, the others count it as up to date in every epoch, so
+   * they can advance the epoch and free what they retired. The store above
+   * clears the bit, but a store may become visible after later loads of
+   * other locations, on x86-64 too (its store buffer). The fence makes the
+   * store visible before this processor reads anything the others may
+   * retire. */
+  if (UNPACK_QBIT(myann))
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
 void EBR_retire(GC_state s, EBR_shared ebr, void *ptr)
