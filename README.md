@@ -206,13 +206,13 @@ starting from `z`, and runs pieces of the range in parallel. Each piece starts
 from `z`, and the results of consecutive pieces are combined with `merge`, left
 piece first. Where the range is split depends on the scheduler, so for the
 result to be the fold over the whole range, `merge` must combine pieces the
-way the fold would: for consecutive ranges `r1` and `r2`, where `r1` may be
-empty, `merge` applied to the fold over `r1` from `z` and the fold over `r2`
+way the fold would: for consecutive ranges `r1` and `r2`, either of which may
+be empty, `merge` applied to the fold over `r1` from `z` and the fold over `r2`
 from `z` must equal the fold over `r1` followed by `r2` from `z` (so
-`merge (z, a)` must be `a` for every such fold `a`). It isn't enough that `z`
-be an identity for `merge`: with `step (k, a) = 2 * a + 1`, `merge = op +` and
-`z = 0`, the fold over the indices 0 and 1 is 3, but two pieces of one index
-each give `1 + 1 = 2`. The condition holds when `merge` is an associative `c`
+`merge (z, a)` and `merge (a, z)` must both be `a` for every such fold `a`).
+It isn't enough that `z` be an identity for `merge`: with
+`step (k, a) = 2 * a + 1`, `merge = op +` and `z = 0`, the fold over the
+indices 0 and 1 is 3, but two pieces of one index each give `1 + 1 = 2`. The condition holds when `merge` is an associative `c`
 with identity `z` and `step (k, a)` is `c (a, f k)`, which is `reducem`:
 `reducem c z (i, j) f` is `pareduce (i, j) z (fn (k, a) => c (a, f k)) c`.
 
@@ -221,9 +221,11 @@ early. Its `step` function also receives a function `brk: 'a -> exn`. Raising
 `brk a` inside `step` at index `k` stops the reduction there: `a` replaces the
 result accumulated so far in that piece of the range, and the indices after `k`
 don't count toward the final result, though pieces running in parallel may
-already have run their `step` on some of them (their results are dropped,
-their side effects are not). `merge` must meet the same condition as for
-`pareduce`.
+still run `step` on some or all of them before the call returns (their results
+are dropped, their side effects are not). `merge` must meet the same condition
+as for `pareduce`. Since `a` is merged with the results of any earlier pieces,
+it should be what the fold of its piece up to `k` would be, as when it is
+computed from the accumulated value.
 
 The `spork` primitive is the low-level operation that the primitives above are
 built on, and is only needed to write new parallel control structures. See
@@ -233,8 +235,8 @@ developer docs.
 
 The remaining functions report scheduler statistics across all processors
 since the program started: total time spent idle and working, the deepest fork
-depth, and the total number of spawns, eager spawns, heartbeats, skipped
-heartbeats and steals.
+depth, and the total number of spawns, eager spawns, heartbeats and steals.
+(`numSkippedHeartbeatsSoFar` is not updated yet and returns 0.)
 
 ### The `MLton.Parallel` Structure
 ```

@@ -10,8 +10,8 @@ MPL's scheduler, **spork**, combines work stealing with heartbeat-based
 parallelism management. A fork in the program does not create a parallel task
 right away. Instead, each processor receives **tokens** at regular intervals
 (heartbeats), and a pending fork becomes a real, stealable task only when the
-processor has a token to spend on it. This keeps fine-grained parallelism
-cheap without manual granularity control.
+processor has a token to spend on it. This is meant to keep fine-grained
+parallelism cheap without manual granularity control.
 
 Main source location: [`basis-library/schedulers/spork/`](https://github.com/MPLLang/mpl/tree/main/basis-library/schedulers/spork/)
 
@@ -41,9 +41,9 @@ For `par (f, g)`, `body` is `f`, `spwn` is `g`, `seq` runs `g` after `f`, and
 
 ## Heartbeats and tokens
 
-Each heartbeat adds tokens to the processor that receives it, and the
-processor then promotes pending sporks until it runs out of tokens or has no
-pending spork left to promote.
+Each heartbeat refills the tokens of the processor that receives it (up to
+`heartbeat-tokens`), and the processor then promotes pending sporks until it
+runs out of tokens or has no pending spork left to promote.
 Promoting a spork costs one token. When a spork is entered and the processor
 already has a token, it promotes right away (an **eager spawn**) instead of
 waiting for the next heartbeat.
@@ -60,14 +60,14 @@ raises `SIGALRM`, and the processor that handles it relays the heartbeat to all
 the others with `SIGUSR1`. When there are more processors than the relayer
 threshold, the last processor runs no user code: it runs a loop
 (`relayerLoop` in `runtime/gc/handler.c`) that broadcasts the heartbeats
-instead of the timer.
+instead of the timer, so the program runs on the other processors.
 
 ## Work stealing
 
 Each processor keeps its promoted tasks in a deque (`DequeABP.sml`). A
 processor that runs out of work picks other processors at random and tries to
-steal from their deques. After many failed attempts in a row, it runs a
-garbage collection and sleeps briefly before trying again.
+steal from their deques. After many failed attempts in a row, it calls
+`MLton.GC.collect` and sleeps briefly before trying again.
 
 ## Run-time options
 
@@ -76,8 +76,8 @@ executable (see `runtime/gc/init.c`):
 
 * `heartbeat-us <N>`: the interval between heartbeats, in microseconds.
   Default 500.
-* `heartbeat-tokens <N>`: the number of tokens each heartbeat adds. Must be
-  non-negative. Default 30.
+* `heartbeat-tokens <N>`: the number of tokens a processor has after each
+  heartbeat, and the most it can hold. Must be non-negative. Default 30.
 * `heartbeat-relayer-threshold <N>`: use a dedicated relayer processor when
   there are more than `N` processors. Must be at least 1. Default 16.
 * `heartbeat-stats`: at exit, print timing statistics about heartbeat signals
