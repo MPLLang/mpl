@@ -482,13 +482,15 @@ objptr manage_entangled(
   }
 
   uint32_t unpinDepth = lcaHeapDepth(reader, allocator);
-  /* Allocation labels can outlive the heap level where their objects live.
-   * In particular, a joined task's path can be used by a later task. Do not
-   * let such a label put a suspect beyond the source's current heap or the
-   * thread doing this check. Depth zero is the global heap. */
+  /* The allocator label may be stale: it can extend below the object's
+   * current heap (e.g., a joined task's path reused by a later task).
+   * Capping by the object's heap depth gives the LCA with the heap's real
+   * owner. Depth zero is the global heap. */
   uint32_t sourceDepth = HM_getObjptrDepth(ptr);
   if (sourceDepth > 0)
     unpinDepth = min(unpinDepth, sourceDepth);
+  /* With the cap above, this should hold unless the labels are broken. */
+  assert(sourceDepth == 0 || unpinDepth <= getThreadCurrent(s)->currentDepth);
   unpinDepth = min(unpinDepth, getThreadCurrent(s)->currentDepth);
 
   GC_header header = getHeader(objptrToPointer (ptr, NULL));
