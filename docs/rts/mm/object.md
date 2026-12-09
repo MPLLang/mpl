@@ -17,7 +17,7 @@ collector. The metadata usually consists of just a [header](header.html), which 
 
 Pointers to objects always point to the beginning of the payload. These
 pointers are known as "object pointers", and are identified by the C type
-[`objptr`](https://github.com/MPLLang/mpl/blob/5bcbcc1883a12edf0dd0f29bc46e65c2cc2ff65e/runtime/gc/objptr.h#L13) throughout `runtime/gc/`. 
+[`objptr`]({% src runtime/gc/objptr.h "typedef OBJPTR_TYPE objptr;" %}) throughout `runtime/gc/`. 
 
 ![General layout of any MPL heap object]({{site.baseurl}}/assets/heap-obj-model.png){:width="50%"}
 
@@ -25,7 +25,7 @@ pointers are known as "object pointers", and are identified by the C type
 
 The MPL runtime system uses three types of objects: normal objects,
 sequence objects, and stack objects. (See `NORMAL_TAG`, `SEQUENCE_TAG`, and
-`STACK_TAG` in the definition of the enum [`GC_objectTypeTag`](https://github.com/MPLLang/mpl/blob/5bcbcc1883a12edf0dd0f29bc46e65c2cc2ff65e/runtime/gc/object.h#L19-L26).)
+`STACK_TAG` in the definition of the enum [`GC_objectTypeTag`]({% src runtime/gc/object.h "typedef enum {" "} GC_objectTypeTag;" %}).)
 The type of every object is recorded in its [header](header.html).
 
 ![Normal, sequence, and stack objects]({{site.baseurl}}/assets/heap-obj-types.png){:width="85%"}
@@ -55,7 +55,7 @@ The metadata of a stack objct is just a [header](header.html).
 {: .note}
 Inherited from MLton, there are also **weak** objects, but MPL does not
 currently support these. Weak objects have an object type tag
-([`WEAK_TAG`](https://github.com/MPLLang/mpl/blob/5bcbcc1883a12edf0dd0f29bc46e65c2cc2ff65e/runtime/gc/object.h#L25)),
+([`WEAK_TAG`]({% src runtime/gc/object.h "WEAK_TAG = 3," %})),
 but we should never see them. The garbage collector checks for this and will
-crash (see [`forwardHHObjptr`](https://github.com/MPLLang/mpl/blob/5bcbcc1883a12edf0dd0f29bc46e65c2cc2ff65e/runtime/gc/hierarchical-heap-collection.c#L1802-L1805))
+crash (see [`forwardHHObjptr`]({% src runtime/gc/hierarchical-heap-collection.c "case WEAK_TAG:" "__LINE__);" %}))
 if it ever comes across a weak object.

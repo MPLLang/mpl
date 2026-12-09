@@ -8,7 +8,7 @@ parent: Memory Management
 
 Every [Heap Object](object.html) has an 8-byte **header** which contains
 information about the object size, field layout, etc. This is implemented
-with the type [`GC_header`](https://github.com/MPLLang/mpl/blob/6d7bb8588db713b87c515725bff3b5589fe8a9ad/runtime/gc/object.h#L53) in the run-time system.
+with the type [`GC_header`]({% src runtime/gc/object.h "typedef GC_HEADER_TYPE GC_header;" %}) in the run-time system.
 
 As of MaPLe v0.5, the header layout is as follows (in order of least-significant
 to most-significant bit).
