@@ -36,9 +36,8 @@ $ make basis
 
 ### Mac
 
-{: .warning}
-MPL was developed with x86 in mind and has not yet been thoroughly tested on
-the new Apple {M1, M2, M3} chips. Bug reports and fixes are welcome.
+MPL builds and runs natively on both x86-64 Macs and Apple Silicon (M1, M2,
+M3, etc.).
 
 {: .note}
 > You will need to install GNU Make and will need to inform the Makefile

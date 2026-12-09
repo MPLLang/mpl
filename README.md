@@ -177,13 +177,13 @@ managed. In general, we recommend using `parform` instead of `parfor`.
 
 The `reducem` primitive performs an automatically managed parallel reduction.
 It takes a "sum" function `c`, a "zero" element `z`, a range `(i,j)`, and
-a function `f`, and computes the "sum" of `[f(i), ..., f(j-1)`] in parallel
+a function `f`, and computes the "sum" of `[f(i), ..., f(j-1)]` in parallel
 with respect to `c`. For example:
-  * `reduce op+ 0 (0, Array.length a) (fn i => Array.sub (a, i))` computes the
+  * `reducem op+ 0 (0, Array.length a) (fn i => Array.sub (a, i))` computes the
   sum of an array `a`
-  * `reduce Real.max Real.negInf (0, n) (fn i => f (Real.fromInt i / Real.fromInt n))`
+  * `reducem Real.max Real.negInf (0, n) (fn i => f (Real.fromInt i / Real.fromInt n))`
   samples a function `f: real -> real` at `n` evenly-spaced locations in
-  the range `[0.0, 1.0]` to find the maximum value.
+  the range `[0.0, 1.0)` to find the maximum value.
 
 ### The `MLton.Parallel` Structure
 ```
@@ -268,7 +268,7 @@ The resulting executable is somewhat peruse-able with tools like `gdb`.
 
 For example:
 ```
-$ mpl -default-type -int64 -output foo sources.mlb
+$ mpl -default-type int64 -output foo sources.mlb
 ```
 
 ### Running a Program
