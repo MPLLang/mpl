@@ -1,0 +1,55 @@
+# Build the docs site and check its links. Pull requests check internal links and
+# anchors only (offline); a manual run also checks external links.
+name: Check docs
+
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./docs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ./docs
+      - name: Build with Jekyll
+        # Same base path as the deployed site, so links that miss it fail here.
+        run: bundle exec jekyll build --baseurl /mpl --destination ../_site-check/mpl
+        env:
+          JEKYLL_ENV: production
+      - name: Check internal links
+        if: github.event_name == 'pull_request'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline --include-fragments --index-files index.html
+            --root-dir ${{ github.workspace }}/_site-check
+            --no-progress '_site-check/**/*.html'
+      - name: Check all links
+        if: github.event_name != 'pull_request'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --include-fragments --index-files index.html
+            --root-dir ${{ github.workspace }}/_site-check
+            --accept '200..=299,429'
+            --no-progress '_site-check/**/*.html'
