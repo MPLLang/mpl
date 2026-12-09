@@ -842,7 +842,6 @@ void HM_HHC_collectLocal(GC_state s, uint32_t desiredScope)
 
   /* update currentChunk and associated */
   HM_chunk lastChunk = NULL;
-  uint32_t lastChunkDepth = 0;
   for (HM_HierarchicalHeap cursor = hh;
        NULL != cursor;
        cursor = cursor->nextAncestor)
@@ -850,15 +849,12 @@ void HM_HHC_collectLocal(GC_state s, uint32_t desiredScope)
     if (HM_getChunkListLastChunk(HM_HH_getChunkList(cursor)) != NULL)
     {
       lastChunk = HM_getChunkListLastChunk(HM_HH_getChunkList(cursor));
-      lastChunkDepth = HM_HH_getDepth(cursor);
       break;
     }
   }
   thread->currentChunk = lastChunk;
 
-  /* Don't resume in a depth-0 chunk: what's stored there stays pinned. */
-  if (lastChunk != NULL &&
-      (!lastChunk->mightContainMultipleObjects || lastChunkDepth == 0))
+  if (lastChunk != NULL && !lastChunk->mightContainMultipleObjects)
   {
     if (!HM_HH_extend(s, thread, GC_HEAP_LIMIT_SLOP))
     {
