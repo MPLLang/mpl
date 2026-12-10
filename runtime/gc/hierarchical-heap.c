@@ -968,14 +968,19 @@ void HM_HH_maybeRequestCC(GC_state s) {
   GC_thread thread = getThreadCurrent(s);
   HM_HierarchicalHeap hh = thread->hierarchicalHeap;
 
-  /* Notice that earlier CCs of the leaf heap have finished, at any depth.
+  /* Notice that earlier CCs of the leaf heap have finished.
    * Local collections stay away from a thread whose leaf has CCs outstanding
    * (see minDepthWithoutCC), finished or not, and otherwise the next merge is
    * at the thread's next par or join: without this, a long stretch of
    * sequential allocation after a par that registered a CC (at a depth where
    * the clock below is off, because local collections are supposed to handle
-   * it) is not collected at all. */
-  if (NULL != hh->subHeapForCC) {
+   * it) is not collected at all.
+   *
+   * Only at the thread's current depth: after a spawn the thread is deeper
+   * than its leaf, and a stolen child's write barrier may be pushing into a
+   * root list of the leaf's CC subheaps, which mergeCompletedCCs frees. Local
+   * collections can't reach the leaf's depth then anyway. */
+  if (NULL != hh->subHeapForCC && HM_HH_getDepth(hh) == thread->currentDepth) {
     mergeCompletedCCs(s, hh);
     assert(thread->hierarchicalHeap == hh);
   }
