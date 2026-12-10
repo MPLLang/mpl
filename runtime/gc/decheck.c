@@ -326,16 +326,12 @@ bool decheckIsOrdered(GC_thread thread, decheck_tid_t t1) {
 
 #ifdef DETECT_ENTANGLEMENT
 
-/* An explicit stack of objects still to visit, for the traversals below
- * (make_entangled, and traverseAndCheck in the debug runtime): a recursive
- * traversal of a long immutable structure, e.g. a list, overflows a worker
- * thread's C stack, one call per pointer hop. The stack lives on the C stack
- * while it's small, else on the C heap.
+/* An explicit stack of objects to visit, for make_entangled and (debug)
+ * traverseAndCheck: recursion overflows a worker's C stack on a long
+ * immutable structure such as a list. Small stacks stay on the C stack.
  *
- * A frame is an object to visit, or an object being expanded: its fields are
- * visited one at a time, in the order foreachObjptrInObject visits them.
- * The stack holds one frame per object on the current path, as the recursion
- * did.
+ * A frame is an object to visit, or one being expanded, its fields visited
+ * one at a time in foreachObjptrInObject's order.
  */
 struct ME_frame {
   objptr *opp;          /* where the pointer to the object is */
@@ -404,10 +400,9 @@ static void ME_pushVisit(
   ME_push(st, f);
 }
 
-/* Push f, the object at p, as expanded: its fields are to be visited at
- * childDepth. For a stack, the cursor walks from the top down. A stack isn't
- * expected here: it is reached only through its thread, which has identity,
- * so the traversal stops there. */
+/* Push the object at p as expanded, its fields to be visited at childDepth.
+ * A stack object would be walked top down, but isn't expected: only its
+ * thread reaches it, and a thread has identity, so the traversal stops. */
 static void ME_pushExpanded(
   GC_state s,
   struct ME_stack *st,
@@ -447,9 +442,8 @@ static void ME_pushExpanded(
   ME_push(st, f);
 }
 
-/* The next field of an expanded frame that holds an objptr, or NULL when
- * there are no more. Pass on the value that passed isObjptr, as
- * foreachObjptrInObject does. */
+/* The next objptr field of an expanded frame, or NULL. Passes on the value
+ * isObjptr accepted, as foreachObjptrInObject does. */
 static objptr *ME_nextField(GC_state s, struct ME_frame *f, objptr *op) {
   while (f->cur != f->end) {
     objptr *opp;
@@ -594,17 +588,13 @@ static void ME_finish(
 }
 
 /* make_entangled pins everything reachable from an entangled object, up to
- * mutable objects and objects that are already pinned deeply enough. An
- * immutable object is pinned only after everything reachable from it is,
- * since a reader that finds it pinned doesn't look further.
+ * mutable objects and objects already pinned deeply enough; an immutable
+ * object only after what it reaches, since a reader that finds it pinned
+ * looks no further. The traversal (ME_stack) visits objects in the
+ * recursion's order, with the same unpin depths.
  *
- * The traversal keeps its pending objects in an explicit stack (ME_stack),
- * not on the C stack. It visits the objects in the order the recursion did,
- * with the same unpin depths, and holds one frame per object on the current
- * path.
- *
- * Not inlined: its stack's inline frames would make manage_entangled's own
- * frame about 3 KiB on every call, including the calls that return early.
+ * Not inlined: its stack would make manage_entangled's frame about 3 KiB on
+ * every call.
  */
 static __attribute__((noinline)) void make_entangled(
   GC_state s,
