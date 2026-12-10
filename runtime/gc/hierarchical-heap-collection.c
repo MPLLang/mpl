@@ -1441,14 +1441,10 @@ void LGC_markAndScan(
   assert(!hasFwdPtr(p));
   assert(isPinned(op));
 
-  /* Several remembered entries can name this object, and a field
-   * (markAndAdd) can reach and mark it first. In a local collection only
-   * addEntangledToRemSet marks, and both places that mark (here and
-   * markAndAdd) also keep the chunk and queue the fields in the same step.
-   * So a marked object on a kept chunk has been scanned: the entry and
-   * chunk steps below are then no-ops, and its fields aren't queued again.
-   * Test before addEntangledToRemSet, which sets the mark. A pinned chunk
-   * alone says nothing about this object. */
+  /* Several entries, or a field, can reach this object. A marked object on a
+   * kept chunk was already scanned (marking, keeping the chunk and queueing
+   * the fields happen together): don't queue its fields again. Test before
+   * addEntangledToRemSet sets the mark. */
   assert(!CC_isPointerMarked(p) || chunk->pinnedDuringCollection);
   bool alreadyScanned = chunk->pinnedDuringCollection && CC_isPointerMarked(p);
   addEntangledToRemSet(s, op, opDepth, args);
@@ -1643,14 +1639,10 @@ void tryUnpinOrKeepPinned(GC_state s, HM_remembered remElem, void *rawArgs)
           "forgetting remset entry from " FMTOBJPTR " to " FMTOBJPTR,
           remElem->from, op);
 
-      /** That other entry exists when the unpin depth came from a
-       * down-pointer. But make_entangled lowers the unpin depth of every
-       * object it pins PIN_ANY and adds an entangled entry only for the root
-       * of its traversal, so for a PIN_ANY object this entry may be the only
-       * thing that reaches it. Keep the object: LGC_markAndScan gives it an
-       * entangled entry (addEntangledToRemSet), as for any PIN_ANY object this
-       * collection reaches. The entry itself can still go.
-       */
+      /* make_entangled lowers the unpin depth of everything it pins PIN_ANY but
+       * remembers only its root, so this entry may be all that reaches a
+       * PIN_ANY object: keep the object (LGC_markAndScan remembers it); the
+       * entry can go. */
       if (pinType(getHeader(objptrToPointer(op, NULL))) == PIN_ANY)
         LGC_markAndScan(s, remElem, rawArgs);
 
