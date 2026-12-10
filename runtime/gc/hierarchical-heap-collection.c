@@ -1156,17 +1156,11 @@ objptr relocateObject(
 
 /* ========================================================================= */
 
-/* Write the new address of a forwarded or relocated object back into the
- * field it was read from, unless the field changed since the collection
- * read it. In the first phase (markAndAdd) the collection scans, in place,
- * objects that other tasks can reach (entangled objects and what they
- * point to), and another task may store into such a field between the
- * read and the write-back; a plain store would undo that store. If the
- * field changed, it is left alone: the result is the same as that store
- * landing just after the write-back, which can happen anyway.
- * op is the value read from *opp (callIfIsObjptr). The copying phase
- * (forwardHHObjptr) keeps the plain store: no other task stores into the
- * fields it writes back (roots, own deque slots, records, fresh copies). */
+/* Write the new address of op back into *opp, unless another task stored
+ * into the field since the collection read it: markAndAdd scans, in place,
+ * objects other tasks can reach. Leaving it is as if that store came just
+ * after. The copying phase (forwardHHObjptr) keeps plain stores: no other
+ * task writes the fields it updates. */
 static inline void writeBackField(objptr *opp, objptr op, objptr newOp)
 {
   (void)__sync_bool_compare_and_swap(opp, op, newOp);
