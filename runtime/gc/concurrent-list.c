@@ -1,10 +1,7 @@
-/* A public list is read without its mutex: by writers (the last chunk and
- * its frontier; its limit is fixed before the chunk is published) and by
- * walkers (HM_foreachPublic: the first chunk, each chunk's nextChunk,
- * retireChunk and frontier). Those reads are atomic loads (acquire for the
- * pointers), and the stores they can see are atomic (release for the
- * pointers, which publish a zeroed chunk), also under the mutex. The entries
- * themselves: see CC_storeInConcListWithPurpose. */
+/* A public list is read without its mutex, by writers (the last chunk and
+ * its frontier) and by walkers (HM_foreachPublic). Those reads are atomic,
+ * acquire for pointers, and the stores they can see are atomic, release for
+ * pointers. Entries: see CC_storeInConcListWithPurpose. */
 
 void CC_initConcList(CC_concList concList) {
   concList->firstChunk = NULL;
@@ -48,8 +45,7 @@ void allocateChunkInConcList(
 
   memset((void *)HM_getChunkStart(chunk), '\0', HM_getChunkLimit(chunk) - HM_getChunkStart(chunk));
 
-  /* The release stores below publish the zeroed chunk to the writers and
-   * walkers that read these pointers without the mutex. */
+  /* The release stores below publish the zeroed chunk. */
   bool success = false;
   if(__atomic_load_n(&concList->lastChunk, __ATOMIC_ACQUIRE) == lastChunk) {
     pthread_mutex_lock(&concList->mutex);
@@ -98,9 +94,8 @@ pointer CC_storeInConcListWithPurpose(GC_state s, CC_concList concList, void* p,
       bool success = __sync_bool_compare_and_swap(&(chunk->frontier), frontier, new_frontier);
       if (success)
       {
-        /* Walkers take an entry once its last word is non-zero (for a
-         * remembered entry, its object) and read the rest after it: write
-         * the rest first, then the last word with a release store. */
+        /* Walkers take an entry once its last word (a remembered entry's
+         * object) is non-zero: write that word last, with a release store. */
         assert(objSize >= sizeof(uint64_t) && objSize % sizeof(uint64_t) == 0);
         size_t head = objSize - sizeof(uint64_t);
         uint64_t last;

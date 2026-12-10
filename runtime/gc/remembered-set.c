@@ -18,9 +18,8 @@ void HM_remember(GC_state s, HM_remSet remSet, HM_remembered remElem, bool conc)
   }
 }
 
-/* An entry of a public list is complete once its object is non-zero: the
- * writer publishes the object last, with a release store
- * (CC_storeInConcListWithPurpose), so it is read with an acquire load. */
+/* Complete once its object is non-zero: the writer stores the object last,
+ * with a release store (CC_storeInConcListWithPurpose). */
 static inline bool isPublishedEntry(pointer p) {
   return __atomic_load_n(&(((HM_remembered)p)->object), __ATOMIC_ACQUIRE) != 0;
 }
@@ -168,16 +167,11 @@ void HM_foreachPublic (
         f->fun(s, (HM_remembered)p, f->env);
         p += sizeof(struct HM_remembered);
       }
-      /* nextChunk first: CC_appendConcList sets retireChunk before it
-       * publishes nextChunk with a release store. A chunk with a successor is
-       * checked again too if the scan did not reach its final frontier: the
-       * scan stopped at an entry still being written, or writers filled the
-       * chunk past the frontier read before the scan. A chunk that
-       * allocateChunkInConcList gave a successor is full (every public entry
-       * is 16 bytes), so its frontier no longer moves, and the frontier
-       * reloaded after the acquire load of nextChunk is the final one;
-       * checkFishyChunks scans on to it, waiting for entries being written.
-       * (A chunk that CC_appendConcList linked is retired: fishy anyway.) */
+      /* nextChunk first: CC_appendConcList sets retireChunk before it publishes
+       * nextChunk. Check a chunk again also if the scan stopped short of its
+       * frontier (an entry still being written, or writers filled it
+       * meanwhile). A chunk allocateChunkInConcList gave a successor is full
+       * (entries are 16 bytes), so the frontier reloaded here is final. */
       if (__atomic_load_n(&chunk->nextChunk, __ATOMIC_ACQUIRE) == NULL
           || __atomic_load_n(&chunk->retireChunk, __ATOMIC_RELAXED)
           || p < __atomic_load_n(&chunk->frontier, __ATOMIC_RELAXED))
