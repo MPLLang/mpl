@@ -325,6 +325,7 @@ in
       structure Pid
       structure Popt
       structure Position
+      structure Posix
       structure Process
       structure Promise
       structure Property
