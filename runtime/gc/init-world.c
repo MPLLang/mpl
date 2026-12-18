@@ -81,9 +81,12 @@ void initDynHeap(GC_state s, GC_thread thread) {
     // Copy segment `[start,p)` into current segment.
     memcpy (frontier, start, p - start);
     // Adjust global objptrs that referenced an object in the segment.
+    // An objptr points past its object's metadata, so for an object in
+    // `[start,p)` it is in `(start,p]`: a zero-length vector that ends
+    // the segment has `g == p`.
     for (uint32_t i = 0; i < s->globalsLength; i++) {
       pointer g = objptrToPointer(s->globals[i], NULL);
-      if (start <= g && g < p) {
+      if (start < g && g <= p) {
         g = (g - start) + frontier;
         s->globals[i] = pointerToObjptr(g, NULL);
       }
