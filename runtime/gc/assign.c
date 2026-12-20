@@ -220,7 +220,12 @@ void Assignable_writeBarrier(
     }
 
   } else {
-    traverseAndCheck(s, &src, src, NULL);
+#if ASSERT && defined(DETECT_ENTANGLEMENT)
+    uint32_t requiredUnpinDepth = (uint32_t)lcaHeapDepth(
+      getThreadCurrent(s)->decheckState,
+      HM_getChunkOf(srcp)->decheckState);
+    traverseAndCheck(s, &src, src, &requiredUnpinDepth);
+#endif
   }
 
 }
