@@ -1,8 +1,3 @@
-/* A public list is read without its mutex, by writers (the last chunk and
- * its frontier) and by walkers (HM_foreachPublic). Those reads are atomic,
- * acquire for pointers, and the stores they can see are atomic, release for
- * pointers. Entries: see CC_storeInConcListWithPurpose. */
-
 void CC_initConcList(CC_concList concList) {
   concList->firstChunk = NULL;
   concList->lastChunk = NULL;
@@ -94,8 +89,16 @@ pointer CC_storeInConcListWithPurpose(GC_state s, CC_concList concList, void* p,
       bool success = __sync_bool_compare_and_swap(&(chunk->frontier), frontier, new_frontier);
       if (success)
       {
-        /* Walkers take an entry once its last word (a remembered entry's
-         * object) is non-zero: write that word last, with a release store. */
+        /* Ignoring atomics, we would just do this:
+         *   memcpy(frontier, p, objSize)
+         * However, for the remembered set protocol, we
+         * need to guarantee that the last word of
+         * the object is written last (with a release).
+         * This synchronizes with the isPublishedEntry
+         * function (see remembered-set.c). The following
+         * code is equivalent to the memcpy together with
+         * this additional guarantee.
+         */
         assert(objSize >= sizeof(uint64_t) && objSize % sizeof(uint64_t) == 0);
         size_t head = objSize - sizeof(uint64_t);
         uint64_t last;
