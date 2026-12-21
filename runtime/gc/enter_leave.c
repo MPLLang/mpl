@@ -45,9 +45,8 @@ void enter (GC_state s) {
    * left the mutator to fill the chunk: a statically sized request above
    * GC_LIMIT_CHECK_MAX_BYTES (see heap.h), which GC_collect used to reject
    * with an assertion of its own, before requests of a size known only at
-   * run time were let through. An IntInf primitive's bound can also be a
-   * constant above it, when the arguments were constant folded; that
-   * request is legitimate, and the primitive closes its chunk as above. */
+   * run time were let through. A constant IntInf bound above it is fine: the
+   * primitive closes its chunk. */
   assert((size_t)(HM_getChunkLimit(getThreadCurrent(s)->currentChunk)
                   - (pointer)(getThreadCurrent(s)->currentChunk))
          <= s->controls->blockSize);

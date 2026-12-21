@@ -616,13 +616,8 @@ fun isolateBigTransfers (f: Function.t): Function.t =
 (* Enforce that a block allocates at most `maxAlloc` bytes, by splitting
  * it into multiple blocks if necessary. Returns a list of new blocks;
  * if a block does not need to be split, this will just be a singleton.
- * Assumes big transfers have already been isolated.
- *
- * A big transfer (see `BytesAllocated.isBig`) is left alone: its block has
- * no statements, so there is nothing to split, and its allocation may
- * exceed `maxAlloc`. This covers a `Static` transfer over 512 bytes, such
- * as an IntInf primitive whose arguments have been constant folded, as
- * well as a `Dynamic` one. *)
+ * Assumes big transfers have already been isolated, and leaves their
+ * blocks whole, even a `Static` one over `maxAlloc`. *)
 fun restrictAllocInBlock
   (originalBlock as
    Block.T {args=originalArgs,
