@@ -146,8 +146,10 @@ void HM_foreachPublic (
     checkFishyChunks(s, fishyChunks, numFishyChunks, f);
     lastChunk = CC_getLastChunk(&(remSet->public));
     if (lastChunk != fishyChunks[numFishyChunks - 1].chunk) {
-      assert (chunk->nextChunk != NULL);
-      chunk = chunk->nextChunk;
+      /* Chunks were appended after the last one scanned (chunk is NULL here):
+       * go on from that chunk, which stays in fishyChunks. Its nextChunk was
+       * set under the mutex CC_getLastChunk just took. */
+      chunk = __atomic_load_n(&fishyChunks[numFishyChunks - 1].chunk->nextChunk, __ATOMIC_ACQUIRE);
     }
   }
   free(fishyChunks);
