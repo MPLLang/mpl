@@ -1268,7 +1268,7 @@ void markAndAdd(
     assert(!hasFwdPtr(objptrToPointer(fop, NULL)));
     assert(isObjptrInToSpace(fop, args));
     assert(HM_getObjptrDepth(fop) == opDepth);
-    writeBackField(opp, op, fop); // SAM_UNSAFE :: potential bug here because race with reader
+    writeBackField(opp, op, fop);
     return;
   }
   else if (CC_isPointerMarked(p)) {
