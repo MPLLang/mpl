@@ -326,9 +326,8 @@ bool decheckIsOrdered(GC_thread thread, decheck_tid_t t1) {
 
 #ifdef DETECT_ENTANGLEMENT
 
-/* An explicit stack of objects to visit, for make_entangled and (debug)
- * traverseAndCheck: recursion overflows a worker's C stack on a long
- * immutable structure such as a list. Small stacks stay on the C stack.
+/* An explicit stack for make_entangled and (debug) traverseAndCheck:
+ * recursion overflows a worker's C stack on a long immutable structure.
  *
  * A frame is an object to visit, or one being expanded, its fields visited
  * one at a time in foreachObjptrInObject's order.
@@ -349,7 +348,7 @@ struct ME_frame {
   } layout;
   uint16_t fieldIndex;  /* expanded: next objptr in this element or frame */
   bool expanded;        /* immutable: its fields are being visited */
-  bool addToRemSet;     /* the root of this manage_entangled call */
+  bool addToRemSet;     /* the root, and only if mea->firstCall */
 };
 
 #define ME_INLINE_FRAMES 64
@@ -400,9 +399,8 @@ static void ME_pushVisit(
   ME_push(st, f);
 }
 
-/* Push the object at p as expanded, its fields to be visited at childDepth.
- * A stack object would be walked top down, but isn't expected: only its
- * thread reaches it, and a thread has identity, so the traversal stops. */
+/* A stack isn't expected: only its thread reaches it, and the traversal
+ * stops at a thread (it has identity). */
 static void ME_pushExpanded(
   GC_state s,
   struct ME_stack *st,
@@ -554,9 +552,7 @@ static inline objptr getRacyFwdPtr(pointer p) {
   return pointerToObjptr(p, NULL);
 }
 
-/* make_entangled's last steps for each object it visits: fix the pointer to
- * the object if it moved, make a mutable object a suspect, and (debug
- * runtime) check. */
+/* make_entangled's last steps for each object it visits. */
 static void ME_finish(
   GC_state s,
   struct ME_frame *f,
@@ -587,11 +583,10 @@ static void ME_finish(
   assert (!mutable || ES_contains(NULL, new_ptr));
 }
 
-/* make_entangled pins everything reachable from an entangled object, up to
- * mutable objects and objects already pinned deeply enough; an immutable
- * object only after what it reaches, since a reader that finds it pinned
- * looks no further. The traversal (ME_stack) visits objects in the
- * recursion's order, with the same unpin depths.
+/* Pins an entangled object and what it reaches, stopping at mutable objects
+ * and at objects already PIN_ANY at the required unpin depth or less. An
+ * immutable object is pinned only after what it reaches: a reader that finds
+ * it pinned looks no further.
  *
  * Not inlined: its stack would make manage_entangled's frame about 3 KiB on
  * every call.
@@ -619,7 +614,7 @@ static __attribute__((noinline)) void make_entangled(
         continue;
       }
 
-      /* Everything reachable from this immutable object is pinned. */
+      /* All its fields are visited: pin the object itself. */
       struct ME_frame f = st.frames[--st.size];
       objptr ptr = f.ptr;
       HM_chunk chunk = HM_getChunkOf(objptrToPointer(ptr, NULL));
@@ -653,8 +648,7 @@ static __attribute__((noinline)) void make_entangled(
         ME_finish(s, &f, ptr, new_ptr, true);
       }
       else {
-        /* Pin the fields first, then (when this frame has no more fields)
-         * the object. The unpin depth of what's reachable may be smaller. */
+        /* The unpin depth of what's reachable may be smaller. */
         ME_pushExpanded(s, &st, f, p_ptr,
                         pinType(header) == PIN_NONE
                         ? f.unpinDepth
