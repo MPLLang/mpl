@@ -98,7 +98,7 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
 
   objptr dst = pointerToObjptr (ad, NULL);
   objptr src = pointerToObjptr (as, NULL);
-  /* Overlap with ad after as: copy from the last element down, as memmove would. */
+  /* Same array and ds after ss: copy backward, as memmove would on overlap. */
   bool backward = (ad == as) and (ds > ss);
   for (size_t k = 0; k < l; k++) {
     size_t i = backward ? l - 1 - k : k;
