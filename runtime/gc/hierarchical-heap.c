@@ -232,6 +232,7 @@ HM_HierarchicalHeap HM_HH_zip(
     {
       // This has to happen before linkInto (which frees hh2)
       HM_HierarchicalHeap hh2anc = hh2->nextAncestor;
+      assert(HM_HH_getConcurrentPack(hh2)->ccstate == CC_UNREG);
       CC_freeStack(s, HM_HH_getConcurrentPack(hh2));
       linkCCChains(s, hh1, hh2);
       linkInto(s, hh1, hh2);
@@ -325,6 +326,7 @@ void HM_HH_merge(
   assert(childThread->currentDepth >= 1);
 
   // free stack of joining heap
+  assert(HM_HH_getConcurrentPack(childHH)->ccstate == CC_UNREG);
   CC_freeStack(s, HM_HH_getConcurrentPack(childHH));
 
   /* Merge levels. */
@@ -400,6 +402,7 @@ void HM_HH_promoteChunks(
     if (NULL == hh->subHeapForCC) {
       assert(NULL == hh->subHeapCompletedCC);
       /* don't need the snapshot for this heap now. */
+      assert(HM_HH_getConcurrentPack(hh)->ccstate == CC_UNREG);
       CC_freeStack(s, HM_HH_getConcurrentPack(hh));
       linkCCChains(s, parent, hh);
       linkInto(s, parent, hh);
@@ -841,7 +844,6 @@ void mergeCompletedCCs(GC_state s, HM_HierarchicalHeap hh) {
             HM_HH_getConcurrentPack(completed)->bytesSurvivedLastCollection);
       */
 
-      CC_freeStack(s, HM_HH_getConcurrentPack(completed));
       linkInto(s, hh, completed);
       HM_appendChunkList(HM_HH_getChunkList(hh), HM_HH_getChunkList(completed));
       HM_appendRemSet(HM_HH_getRemSet(hh), HM_HH_getRemSet(completed));
