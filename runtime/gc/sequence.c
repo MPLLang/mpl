@@ -70,9 +70,14 @@ pointer indexSequenceAtObjptrIndex (GC_state s, pointer a,
 #endif
 
 
-/* GC_sequenceCopy (ad, as, as, ss, l)
+/* GC_sequenceCopy (ad, ds, as, ss, l)
  *
- * Copy l elements of as starting at ss to ad starting at as.
+ * Copy l elements of as starting at ss to ad starting at ds.
+ *
+ * Elements with pointers are copied one at a time, each pointer through the
+ * read barrier (when as is a suspect) and the write barrier, as Array.sub and
+ * Array.update do: a memmove would leave down-pointers into ad neither pinned
+ * nor remembered.
  */
 void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, size_t l) {
   GC_header header;
@@ -86,5 +91,31 @@ void GC_sequenceCopy (GC_state s, pointer ad, size_t ds, pointer as, size_t ss, 
   assert (tag == SEQUENCE_TAG);
 
   eltSize = bytesNonObjptrs + (numObjptrs * OBJPTR_SIZE);
-  GC_memmove (as + eltSize * ss, ad + eltSize * ds, eltSize * l);
+  if (numObjptrs == 0 or l == 0) {
+    GC_memmove (as + eltSize * ss, ad + eltSize * ds, eltSize * l);
+    return;
+  }
+
+  objptr dst = pointerToObjptr (ad, NULL);
+  objptr src = pointerToObjptr (as, NULL);
+  /* Same array and ds after ss: copy backward, as memmove would on overlap. */
+  bool backward = (ad == as) and (ds > ss);
+  for (size_t k = 0; k < l; k++) {
+    size_t i = backward ? l - 1 - k : k;
+    pointer from = as + eltSize * (ss + i);
+    pointer to = ad + eltSize * (ds + i);
+    if (bytesNonObjptrs > 0)
+      GC_memmove (from, to, bytesNonObjptrs);
+    for (uint16_t j = 0; j < numObjptrs; j++) {
+      objptr *fromField = (objptr*)(from + bytesNonObjptrs + j * OBJPTR_SIZE);
+      objptr *toField = (objptr*)(to + bytesNonObjptrs + j * OBJPTR_SIZE);
+      /* The field (acquire) before the suspect bit, as the read barrier's fast
+       * path does: testing the bit first could miss a writer's mark. */
+      objptr value = __atomic_load_n (fromField, __ATOMIC_ACQUIRE);
+      if (ES_contains (NULL, src))
+        value = Assignable_readBarrier (s, src, fromField);
+      Assignable_writeBarrier (s, dst, toField, value);
+      *toField = value;
+    }
+  }
 }
