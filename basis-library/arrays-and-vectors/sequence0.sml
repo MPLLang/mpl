@@ -205,7 +205,10 @@ functor PrimSequence (S: sig
                                    src: 'a sequence, si: SeqIndex.int,
                                    len: SeqIndex.int,
                                    overlap: unit -> bool} =
-                  if len < smallCopyLimit
+                  (* S.copyUnsafe is a memmove, with no barriers: only for
+                   * elements with no pointers (when uninitIsNop, which is
+                   * decided at compile time). *)
+                  if len < smallCopyLimit orelse not (Array.uninitIsNop dst)
                      then smallCopy {dst = dst, di = di,
                                      src = src, si = si,
                                      len = len,
@@ -356,7 +359,7 @@ functor PrimSequence (S: sig
                   then let
                           val a = arrayAlloc len
                        in
-                          S.copyUnsafe (a, 0, seq, start, len)
+                          unsafeCopy {dst = a, di = 0, src = sl}
                           ; S.fromArray a
                        end
                else seq
@@ -367,13 +370,12 @@ functor PrimSequence (S: sig
                   then sequence sl1
                else
                   let
-                     val (seq1, start1, len1) = base sl1
-                     val (seq2, start2, len2) = base sl2
-                     val n = len1 +! len2
+                     val len1 = length sl1
+                     val n = len1 +! length sl2
                      val a = arrayAlloc n
                   in
-                     S.copyUnsafe (a, 0, seq1, start1, len1)
-                     ; S.copyUnsafe (a, len1, seq2, start2, len2)
+                     unsafeCopy {dst = a, di = 0, src = sl1}
+                     ; unsafeCopy {dst = a, di = len1, src = sl2}
                      ; S.fromArray a
                   end
             fun split (T {seq, start, len}, i) =
