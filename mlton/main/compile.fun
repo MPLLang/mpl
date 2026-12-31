@@ -258,14 +258,20 @@ structure MLBString:>
 
       fun quoteFile s = concat ["\"", String.escapeSML s, "\""]
 
-      val fromMLBFile = quoteFile
+      (* Every program loads the scheduler first, exporting nothing. An MLB
+       * file is elaborated once per program, so a program that also loads
+       * fork-join.mlb itself still gets a single scheduler. *)
+      val scheduler = "local $(SML_LIB)/basis/fork-join.mlb in end\n"
+
+      fun fromMLBFile input = concat [scheduler, quoteFile input]
 
       fun fromSMLFile input =
          let
             val basis = "$(SML_LIB)/basis/default.mlb"
          in
             String.concat
-            ["local\n",
+            [scheduler,
+             "local\n",
              basis, "\n",
              "in\n",
              quoteFile input, "\n",
