@@ -590,7 +590,7 @@ void HM_appendChunkList(HM_chunkList list1, HM_chunkList list2) {
   list2->lastChunk = NULL;
 #endif
 
-  HM_assertChunkListInvariants(list1);
+  HM_assertChunkListEnds(list1);
 }
 
 void HM_updateChunkFrontierInList(
@@ -649,8 +649,31 @@ void HM_assertChunkListInvariants(HM_chunkList chunkList) {
   // assert(chunkList->size == size);
   // assert(chunkList->usedSize == usedSize);
 }
+
+static void assertChunkLinksOkay(HM_chunk chunk) {
+  assert(HM_getChunkStart(chunk) <= chunk->frontier);
+  assert(chunk->frontier <= chunk->limit);
+  if (NULL != chunk->nextChunk)
+    assert(chunk->nextChunk->prevChunk == chunk);
+  if (NULL != chunk->prevChunk)
+    assert(chunk->prevChunk->nextChunk == chunk);
+}
+
+void HM_assertChunkListEnds(HM_chunkList chunkList) {
+  HM_chunk first = chunkList->firstChunk;
+  HM_chunk last = chunkList->lastChunk;
+  assert((NULL == first) == (NULL == last));
+  if (NULL == first)
+    return;
+  assert(NULL == last->nextChunk);
+  assertChunkLinksOkay(first);
+  assertChunkLinksOkay(last);
+}
 #else
 void HM_assertChunkListInvariants(HM_chunkList chunkList) {
+  ((void)(chunkList));
+}
+void HM_assertChunkListEnds(HM_chunkList chunkList) {
   ((void)(chunkList));
 }
 #endif /* ASSERT */

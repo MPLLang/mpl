@@ -314,6 +314,10 @@ struct HM_HierarchicalHeap* HM_getLevelHeadPathCompress(HM_chunk chunk);
 bool listContainsChunk(HM_chunkList list, HM_chunk theChunk);
 
 void HM_assertChunkListInvariants(HM_chunkList list);
+/* Like HM_assertChunkListInvariants, but only near the two ends of the list,
+ * in constant time: for hot paths, where walking the whole list each time
+ * would make debug runs quadratic. */
+void HM_assertChunkListEnds(HM_chunkList list);
 
 #endif /* MLTON_GC_INTERNAL_FUNCS */
 

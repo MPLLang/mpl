@@ -1613,10 +1613,6 @@ void tryUnpinOrKeepPinned(GC_state s, HM_remembered remElem, void *rawArgs)
   assert(opDepth <= args->maxDepth);
   HM_HierarchicalHeap hh = HM_getLevelHead(chunk);
   assert(args->fromSpace[opDepth] == hh);
-  if (chunk->pinnedDuringCollection)
-    assert(listContainsChunk(&(args->pinned[opDepth]), chunk));
-  else
-    assert(hhContainsChunk(args->fromSpace[opDepth], chunk));
   assert(HM_getObjptrDepth(op) == opDepth);
   assert(HM_getLevelHead(chunk) == args->fromSpace[opDepth]);
 #endif
@@ -1847,8 +1843,7 @@ void forwardHHObjptr(
   if (isPinned(op) && unpinDepthOf(op) < opDepth)
   {
     // This is a truly pinned object
-    assert(listContainsChunk(&(args->pinned[opDepth]),
-                             HM_getChunkOf(objptrToPointer(op, NULL))));
+    assert(HM_getChunkOf(objptrToPointer(op, NULL))->pinnedDuringCollection);
     return;
   }
   else

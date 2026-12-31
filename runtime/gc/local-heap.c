@@ -75,7 +75,7 @@ void HM_ensureHierarchicalHeapAssurances(
        NULL != cursor;
        cursor = cursor->nextAncestor)
   {
-    HM_assertChunkListInvariants(HM_HH_getChunkList(cursor));
+    HM_assertChunkListEnds(HM_HH_getChunkList(cursor));
   }
 #endif
 
@@ -155,7 +155,7 @@ void HM_ensureHierarchicalHeapAssurances(
        NULL != cursor;
        cursor = cursor->nextAncestor)
   {
-    HM_assertChunkListInvariants(HM_HH_getChunkList(cursor));
+    HM_assertChunkListEnds(HM_HH_getChunkList(cursor));
   }
 #endif
 

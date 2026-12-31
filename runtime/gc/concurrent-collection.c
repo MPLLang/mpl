@@ -221,8 +221,8 @@ void saveChunk(HM_chunk chunk, ConcurrentCollectArgs* args) {
   assert(chunk->tmpHeap == args->fromHead);
   chunk->tmpHeap = args->toHead;
 
-  HM_assertChunkListInvariants(args->origList);
-  HM_assertChunkListInvariants(args->repList);
+  HM_assertChunkListEnds(args->origList);
+  HM_assertChunkListEnds(args->repList);
 }
 
 bool saveNoForward(
@@ -647,7 +647,6 @@ void CC_tryUnpinOrKeepPinned(
     return;
   }
 
-  assert(isChunkInList(chunk, HM_HH_getChunkList(args->tgtHeap)));
   assert(chunk->tmpHeap == args->fromSpaceMarker);
   assert(HM_getLevelHead(chunk) == args->tgtHeap);
 
@@ -670,7 +669,7 @@ void CC_tryUnpinOrKeepPinned(
     assert(fromChunk->tmpHeap != args->toSpaceMarker);
 
     if (fromChunk->tmpHeap == args->fromSpaceMarker) {
-      assert(isChunkInList(fromChunk, HM_HH_getChunkList(args->tgtHeap)));
+      assert(HM_getLevelHead(fromChunk) == args->tgtHeap);
       return;
     }
 
@@ -707,7 +706,7 @@ void CC_tryUnpinOrKeepPinned(
   assert(opDepth < unpinDepth || fromDepth == unpinDepth);
 #endif
 
-  assert(isChunkInList(chunk, HM_HH_getChunkList(args->tgtHeap)));
+  assert(chunk->tmpHeap == args->fromSpaceMarker);
   assert(HM_getLevelHead(chunk) == args->tgtHeap);
 }
 

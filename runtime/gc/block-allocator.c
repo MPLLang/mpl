@@ -114,6 +114,9 @@ static void assertSuperBlockListOkay(
 }
 
 
+/* Walks the whole allocator: too slow to call on every allocate/free (see
+ * assertOneSuperBlockOkay), but kept for debugging by hand. */
+__attribute__((unused))
 static void assertBlockAllocatorOkay(GC_state s, BlockAllocator ball) {
   for (size_t class = 0; class < s->controls->superblockThreshold; class++) {
     for (int fg = 0; fg < NUM_FULLNESS_GROUPS; fg++) {
@@ -123,11 +126,33 @@ static void assertBlockAllocatorOkay(GC_state s, BlockAllocator ball) {
   assertSuperBlockListOkay(s, ball, 0, COMPLETELY_EMPTY);
 }
 
+/* The checks of assertBlockAllocatorOkay, for one superblock and its place
+ * in its fullness group: constant time (a superblock has SUPERBLOCK_SIZE
+ * blocks), for every allocate and free. */
+static void assertOneSuperBlockOkay(GC_state s, BlockAllocator ball, SuperBlock sb) {
+  enum FullnessGroup fg = fullness(s, sb);
+  int class = (fg == COMPLETELY_EMPTY) ? 0 : sb->sizeClass;
+  assertSuperBlockOkay(s, sb, ball, class, fg);
+  if (NULL == sb->prevSuperBlock)
+    assert(getFullnessGroup(s, ball, class, fg)->firstSuperBlock == sb);
+  else
+    assert(sb->prevSuperBlock->nextSuperBlock == sb);
+  if (NULL != sb->nextSuperBlock)
+    assert(sb->nextSuperBlock->prevSuperBlock == sb);
+}
+
 #else
 
+__attribute__((unused))
 static void assertBlockAllocatorOkay(GC_state s, BlockAllocator ball) {
   (void)s;
   (void)ball;
+}
+
+static void assertOneSuperBlockOkay(GC_state s, BlockAllocator ball, SuperBlock sb) {
+  (void)s;
+  (void)ball;
+  (void)sb;
 }
 
 #endif
@@ -398,6 +423,7 @@ static Blocks tryAllocateAndAdjustSuperBlocks(
     prependSuperBlock(new, sb);
   }
 
+  assertOneSuperBlockOkay(s, ball, sb);
   return result;
 }
 
@@ -413,6 +439,7 @@ static void localFreeBlocks(GC_state s, SuperBlock sb, FreeBlock b) {
   deallocateInSuperBlock(s, sb, b, sb->sizeClass);
   SuperBlockList newList = getFullnessGroup(s, ball, sb->sizeClass, fullness(s, sb));
   prependSuperBlock(newList, sb);
+  assertOneSuperBlockOkay(s, ball, sb);
 }
 
 
@@ -554,7 +581,6 @@ static MegaBlock mmapNewMegaBlock(GC_state s, size_t numBlocks, enum BlockPurpos
 Blocks allocateBlocksWithPurpose(GC_state s, size_t numBlocks, enum BlockPurpose purpose) {
   Trace1(EVENT_LIVE_BLOCK_COUNTER, incLiveBlocks(numBlocks));
   BlockAllocator local = s->blockAllocatorLocal;
-  assertBlockAllocatorOkay(s, local);
 
   int class = computeSizeClass(numBlocks);
 
@@ -582,12 +608,10 @@ Blocks allocateBlocksWithPurpose(GC_state s, size_t numBlocks, enum BlockPurpose
   }
 
   clearOutOtherFrees(s);
-  assertBlockAllocatorOkay(s, local);
 
   /** Look in local first. */
   Blocks result = tryAllocateAndAdjustSuperBlocks(s, local, class, purpose);
   if (result != NULL) {
-    assertBlockAllocatorOkay(s, local);
     assert( result->purpose == purpose );
     return result;
   }
@@ -600,7 +624,6 @@ Blocks allocateBlocksWithPurpose(GC_state s, size_t numBlocks, enum BlockPurpose
     DIE("Ran out of space for new superblocks!");
   }
 
-  assertBlockAllocatorOkay(s, local);
   assert( result->purpose == purpose );
   return result;
 }
@@ -613,7 +636,6 @@ Blocks allocateBlocks(GC_state s, size_t numBlocks) {
 
 void freeBlocks(GC_state s, Blocks bs, writeFreedBlockInfoFnClosure f) {
   BlockAllocator local = s->blockAllocatorLocal;
-  assertBlockAllocatorOkay(s, local);
 
   size_t numBlocks = bs->numBlocks;
   SuperBlock sb = bs->container;
@@ -679,7 +701,6 @@ void freeBlocks(GC_state s, Blocks bs, writeFreedBlockInfoFnClosure f) {
 
   if (owner == local) {
     localFreeBlocks(s, sb, elem);
-    assertBlockAllocatorOkay(s, local);
     return;
   }
 
