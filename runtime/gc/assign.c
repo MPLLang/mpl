@@ -6,7 +6,6 @@
  * MLton is released under a HPND-style license.
  * See the file MLton-LICENSE for details.
  */
-#ifdef DETECT_ENTANGLEMENT
 
 objptr Assignable_decheckObjptr(GC_state s, objptr dst, objptr src)
 {
@@ -70,24 +69,6 @@ objptr Assignable_readBarrier(
 
   return ptr;
 }
-
-#else
-
-objptr Assignable_decheckObjptr(GC_state s, objptr dst, objptr src) {
-  (void) s;
-  (void) dst;
-  return src;
-}
-
-objptr Assignable_readBarrier(
-  GC_state s,
-  objptr obj,
-  objptr *field) {
-  (void)s;
-  (void)obj;
-  return *field;
-}
-#endif
 
 static inline bool decheck_opt_fast (GC_state s, pointer p) {
   HM_HierarchicalHeap hh = HM_getLevelHead(HM_getChunkOf(p));
@@ -220,7 +201,7 @@ void Assignable_writeBarrier(
     }
 
   } else {
-#if ASSERT && defined(DETECT_ENTANGLEMENT)
+#if ASSERT
     uint32_t requiredUnpinDepth = (uint32_t)lcaHeapDepth(
       getThreadCurrent(s)->decheckState,
       HM_getChunkOf(srcp)->decheckState);

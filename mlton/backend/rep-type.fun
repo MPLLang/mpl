@@ -515,12 +515,6 @@ structure ObjectType =
 
       val thread = fn () =>
          let
-            fun zeroIfNotDetectEntanglementRuntime x =
-               if !Control.detectEntanglementRuntime then
-                  x
-               else
-                  Bytes.zero
-
             (* see in runtime/gc/thread.h:
              * #define DECHECK_DEPTHS_LEN 32
              *)
@@ -547,14 +541,12 @@ structure ObjectType =
                   val bytesMinLocalCollectionDepth =
                      Bits.toBytes (Type.width Type.word32)
                   val bytesDecheckState =
-                     zeroIfNotDetectEntanglementRuntime
-                     (Bits.toBytes (Type.width Type.word64))
+                     Bits.toBytes (Type.width Type.word64)
                   val bytesDecheckSyncDepths =
-                     zeroIfNotDetectEntanglementRuntime
-                     (Bytes.fromIntInf
-                      (IntInf.*
-                       (numDecheckSyncDepths,
-                        Bytes.toIntInf (Bits.toBytes (Type.width Type.word32)))))
+                     Bytes.fromIntInf
+                     (IntInf.*
+                      (numDecheckSyncDepths,
+                       Bytes.toIntInf (Bits.toBytes (Type.width Type.word32))))
                   val bytesAllocatedSinceLastCollection =
                      Bits.toBytes (Control.Target.Size.csize ())
                   val bytesSurvivedLastCollection =
@@ -602,12 +594,10 @@ structure ObjectType =
                    Type.word32,       (* currentDepth *)
                    Type.word32]       (* minLocalCollectionDepth *)
                   @
-                  (if !Control.detectEntanglementRuntime then
-                     [Type.word64]
-                     @
-                     List.new (IntInf.toInt numDecheckSyncDepths, Type.word32)
-                   else
-                     [])
+                  [Type.word64]       (* decheckState *)
+                  @
+                  List.new (IntInf.toInt numDecheckSyncDepths, Type.word32)
+                                      (* decheckSyncDepths *)
                   @
                   [Type.csize (),     (* bytesAllocatedSinceLastCollection *)
                    Type.csize (),     (* bytesSurvivedLastCollection *)
