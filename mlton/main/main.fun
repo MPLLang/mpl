@@ -351,13 +351,6 @@ fun makeOptions {usage} =
            (fn s => reportAnnotation (s, flag,
                                       Control.Elaborate.processDefault s)))
        end,
-       (Normal, "detect-entanglement", " {false|true}",
-        "detect entanglement dynamically during execution",
-        Bool (fn b => (detectEntanglement := b
-                       ; detectEntanglementRuntime := b))),
-       (Expert, "detect-entanglement-runtime", " {false|true}",
-        "link with detect-entanglement runtime",
-        Bool (fn b => detectEntanglementRuntime := b)),
        (Expert, "trace-runtime", " {false|true}", "produce executable with tracing",
         boolRef traceRuntime),
        (Normal, "default-type", " '<ty><N>'", "set default type",
@@ -1125,10 +1118,6 @@ fun commandLine (_: string, args: string list): unit =
                          | _ => usage "can't use '-profile-stack true' without '-profile {alloc,count,time}'")
                   else ()
 
-      val () = if !detectEntanglement andalso not (!detectEntanglementRuntime)
-                  then usage "can't use '-detect-entanglement true' with '-detect-entanglement-runtime false'"
-                  else ()
-
       val () =
          Control.setCommandLineConst
          {name = "CallStack.keep",
@@ -1159,14 +1148,8 @@ fun commandLine (_: string, args: string list): unit =
 
       local
          fun addMD s =
-            if !debugRuntime andalso !detectEntanglementRuntime then
-              s ^ "-dbgdetect"
-            else if !traceRuntime andalso !detectEntanglementRuntime then
-              s ^ "-tracedetect"
-            else
             if !debugRuntime then s ^ "-dbg" else
             if !traceRuntime then s ^ "-trace" else
-            if !detectEntanglementRuntime then s ^ "-detect" else
             s
          fun addPI s =
             s ^ (Control.PositionIndependentStyle.toSuffix positionIndependentStyle)
@@ -1545,8 +1528,6 @@ fun commandLine (_: string, args: string list): unit =
                              positionIndependentStyle,
                              if !traceRuntime
                              then ["-DENABLE_TRACING=1"] else [],
-                             if !detectEntanglementRuntime
-                             then ["-DDETECT_ENTANGLEMENT=1"] else [],
                              [ "-I" ^ targetIncDir ],
                              ccOpts,
                              ["-o", output],

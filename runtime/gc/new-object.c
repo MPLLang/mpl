@@ -123,10 +123,8 @@ GC_thread newThread(GC_state s, size_t reserved) {
   thread->currentChunk = NULL;
   thread->stack = pointerToObjptr((pointer)stack, NULL);
 
-#ifdef DETECT_ENTANGLEMENT
   thread->decheckState = DECHECK_BOGUS_TID;
   memset(&(thread->decheckSyncDepths[0]), 0, sizeof(uint32_t) * DECHECK_DEPTHS_LEN);
-#endif
 
   /* The calling thread needs no bytes once newThread returns (the runtime
    * calls that create threads ensure none), so don't leave the size of the
@@ -220,10 +218,8 @@ GC_thread newThreadWithHeap(
   thread->currentChunk = tChunk;
   thread->stack = pointerToObjptr((pointer)stack, NULL);
 
-#ifdef DETECT_ENTANGLEMENT
   thread->decheckState = DECHECK_BOGUS_TID;
   memset(&(thread->decheckSyncDepths[0]), 0, sizeof(uint32_t) * DECHECK_DEPTHS_LEN);
-#endif
 
   HM_updateChunkFrontierInList(
     HM_HH_getChunkList(hh),

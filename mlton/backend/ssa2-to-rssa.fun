@@ -1959,8 +1959,7 @@ fun convert (program as S.Program.T {functions, globals, main, ...},
                                   (case toRtype ty of
                                       NONE => none ()
                                     | SOME ty =>
-                                         if not (!Control.detectEntanglement
-                                                 andalso readBarrier
+                                         if not (readBarrier
                                                  andalso Type.isObjptr ty)
                                          then
                                             adds

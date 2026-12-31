@@ -430,11 +430,7 @@ void HM_HH_promoteChunks(
           DIE("Ran out of space for new chunk");
         }
         chunk->levelHead = HM_HH_getUFNode(hh);
-#ifdef DETECT_ENTANGLEMENT
         chunk->decheckState = thread->decheckState;
-#else
-        chunk->decheckState = DECHECK_BOGUS_TID;
-#endif
         thread->currentChunk = chunk;
         if (thread == getThreadCurrent(s)) {
           s->frontier = HM_HH_getFrontier(thread);
@@ -646,11 +642,7 @@ bool HM_HH_extend(GC_state s, GC_thread thread, size_t bytesRequested)
     return FALSE;
   }
 
-#ifdef DETECT_ENTANGLEMENT
   chunk->decheckState = thread->decheckState;
-#else
-  chunk->decheckState = DECHECK_BOGUS_TID;
-#endif
 
   chunk->levelHead = HM_HH_getUFNode(hh);
   // hh->chunkList <--> og
@@ -752,11 +744,7 @@ void splitHeapForCC(GC_state s, GC_thread thread) {
     
   chunk->levelHead = HM_HH_getUFNode(newHH);
 
-#ifdef DETECT_ENTANGLEMENT
   chunk->decheckState = thread->decheckState;
-#else
-  chunk->decheckState = DECHECK_BOGUS_TID;
-#endif
 
   thread->currentChunk = chunk;
   newHH->subHeapForCC = hh;
@@ -1053,11 +1041,7 @@ objptr copyStackOfThread(GC_state s, GC_thread thread) {
   newChunk->mightContainMultipleObjects = FALSE;
   newChunk->levelHead = HM_HH_getUFNode(hh);
 
-#ifdef DETECT_ENTANGLEMENT
   newChunk->decheckState = getThreadCurrent(s)->decheckState;
-#else
-  newChunk->decheckState = DECHECK_BOGUS_TID;
-#endif
 
   pointer frontier = HM_getChunkFrontier(newChunk);
   assert(frontier == HM_getChunkStart(newChunk));
