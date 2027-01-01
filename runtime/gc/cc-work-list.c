@@ -46,25 +46,6 @@ bool CC_workList_isEmpty(
 }
 
 
-pointer findStackNonEmptyFrameTop(GC_state s, pointer bottom, pointer top) {
-  assert(bottom <= top);
-
-  while (top > bottom) {
-    GC_frameInfo frameInfo = getFrameInfoFromFrameTopPointer(s, top);
-    // index zero of this array is size
-    GC_frameOffsets frameOffsets = frameInfo->offsets;
-
-    if (frameOffsets[0] > 0) {
-      return top;
-    }
-
-    top -= frameInfo->size;
-  }
-
-  return NULL;
-}
-
-
 // returns FALSE if object has no objptrs and doesn't need to be traced
 bool makeInitialElem(GC_state s, objptr op, CC_workList_elem result) {
   GC_header header;

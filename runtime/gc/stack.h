@@ -118,6 +118,10 @@ bool frameIsPromotable(GC_state s, pointer frame);
 
 void copyStackFrameToNewStack (GC_state s, pointer frame, GC_stack from, GC_stack to);
 
+// Walking down from the frame whose top is top, the top of the first frame
+// with at least one objptr slot, or NULL if there is none above bottom.
+pointer findStackNonEmptyFrameTop (GC_state s, pointer bottom, pointer top);
+
 static inline void copyStack (GC_state s, GC_stack from, GC_stack to);
 
 #endif /* (defined (MLTON_GC_INTERNAL_FUNCS)) */

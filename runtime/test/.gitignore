@@ -2,3 +2,5 @@ hh-union-find-stress
 hh-union-find-stress-dbg
 cc-stack-try-close
 cc-stack-try-close-dbg
+post-order-work-list
+post-order-work-list-dbg
