@@ -302,6 +302,25 @@ void copyStack (GC_state s, GC_stack from, GC_stack to) {
   }
 }
 
+pointer findStackNonEmptyFrameTop(GC_state s, pointer bottom, pointer top) {
+  assert(bottom <= top);
+
+  while (top > bottom) {
+    GC_frameInfo frameInfo = getFrameInfoFromFrameTopPointer(s, top);
+    // index zero of this array is size
+    GC_frameOffsets frameOffsets = frameInfo->offsets;
+
+    if (frameOffsets[0] > 0) {
+      return top;
+    }
+
+    top -= frameInfo->size;
+  }
+
+  return NULL;
+}
+
+
 void copyStackFrameToNewStack (
   GC_state s,
   pointer frame,
