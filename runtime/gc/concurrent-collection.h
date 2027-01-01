@@ -53,6 +53,9 @@ typedef struct ConcurrentPackage {
   objptr snapTemp;
   // bool isCollecting;
   bool shouldCollect;
+  /** Set when the heap is registered, and read by the filter of its
+    * remembered set (CC_tryUnpinOrKeepPinned). */
+  uint32_t depthAtRegistration;
   enum CCState ccstate;
   objptr stack;
   objptr additionalStack;

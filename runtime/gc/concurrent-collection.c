@@ -677,8 +677,12 @@ void CC_tryUnpinOrKeepPinned(
     * entry into the toSpace. */
   } else {
     GC_header header = getHeader(objptrToPointer(remElem->object, NULL));
+    /* The depth when the snapshot was taken, not the depth now: a join since
+     * then lowers the depth, but the snapshot doesn't cover what the other
+     * side holds. */
     if (pinType(header) == PIN_ANY &&
-      unpinDepthOfH(header) >= HM_HH_getDepth(args->tgtHeap)) {
+      unpinDepthOfH(header) >=
+        HM_HH_getConcurrentPack(args->tgtHeap)->depthAtRegistration) {
       return;
     }
   }

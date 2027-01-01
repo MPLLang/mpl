@@ -1254,6 +1254,7 @@ Bool HM_HH_registerCont(
 
   CC_clearStack(s, HM_HH_getConcurrentPack(hh));
   assert(HM_HH_getConcurrentPack(hh)->ccstate == CC_UNREG);
+  HM_HH_getConcurrentPack(hh)->depthAtRegistration = HM_HH_getDepth(hh);
   __atomic_store_n(&(HM_HH_getConcurrentPack(hh)->ccstate), CC_REG, __ATOMIC_SEQ_CST);
   // HM_HH_getConcurrentPack(hh)->ccstate = CC_REG;
 
