@@ -55,7 +55,7 @@ typedef struct ConcurrentPackage {
   bool shouldCollect;
   /** Set when the heap is registered, and read by the filter of its
     * remembered set (CC_tryUnpinOrKeepPinned). */
-  uint16_t depthAtRegistration;
+  uint32_t depthAtRegistration;
   enum CCState ccstate;
   objptr stack;
   objptr additionalStack;
